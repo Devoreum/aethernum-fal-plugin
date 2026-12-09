@@ -65,7 +65,7 @@ export const SKILLS = [
       "Upscale: `google/nano-banana-3/upsample`.",
       "Layered, editable SVG with live text: `google/nano-banana-3/svg-layering`.",
       "Cut objects out as transparent PNGs: `google/nano-banana-3/segment`.",
-      "Split an image into layers: `google/nano-banana-3/layer-decomposition`.",
+      "Split an image into layers: `google/nano-banana-3/layer-decomposition` (for cutout characters and parallax backgrounds see the `game-sprites` skill).",
       "Dense perception tasks on an image: `google/nano-banana-3/dense-perception` (`task` is required).",
       "An image from a video (or YouTube URL): `google/nano-banana-3/video-to-image`.",
     ],

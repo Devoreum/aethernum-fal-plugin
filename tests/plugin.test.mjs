@@ -4,7 +4,7 @@
 //   - the whole fal protocol (submit / status / result / cancel / upload / multipart / downloads)
 //     against a local fake fal that checks every request the way fal's official client sends it
 //   - the generated files match the catalog (every endpoint has a schema + a SKILL.md section with fal's price)
-//   - game-sprites' sheet cleaner on a synthetic sheet (when Python with Pillow + NumPy is there)
+//   - game-sprites' sheet cleaner and parts tool on synthetic art (when Python with Pillow + NumPy is there)
 //
 // Run: node --test tests/
 import { test, after } from "node:test";
@@ -117,6 +117,49 @@ white.convert("RGB").save(sys.argv[2])
     const pal = spawnSync(PY, ["-I", "-c", "import sys, numpy as np; from PIL import Image; a = np.array(Image.open(sys.argv[1]).convert('RGBA')); o = a[a[..., 3] == 255][:, :3].astype(int); print(int(((o[:, 1] > o[:, 0] + 40) & (o[:, 1] > o[:, 2] + 40)).sum()))", path.join(out, "strip.png")], { encoding: "utf8" });
     assert.ok(Number(pal.stdout) > 0, `${name}: green pixels kept`);
   }
+});
+
+test("game-sprites: parts keeps layers registered, finds joints where parts touch the body, flags detached parts", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  // 320x320 canvas at 10 px per art pixel: body block, a leg hanging under it, a tail touching its left side,
+  // and a "hat" floating apart (detached).
+  const make = `
+import sys, numpy as np
+from PIL import Image
+P = 10
+def layer(cells, colour):
+    a = np.zeros((32, 32, 4), np.uint8)
+    for (x0, y0, x1, y1) in cells: a[y0:y1, x0:x1] = colour
+    return Image.fromarray(np.kron(a, np.ones((P, P, 1), np.uint8)), "RGBA")
+d = sys.argv[1]
+layer([(12, 8, 20, 20)], (230, 120, 40, 255)).save(d + "/body.png")
+layer([(14, 19, 17, 28)], (60, 140, 60, 255)).save(d + "/leg.png")        # overlaps the body's bottom row
+layer([(6, 14, 13, 16)], (200, 90, 30, 255)).save(d + "/tail.png")         # touches the body's left side
+layer([(14, 1, 18, 4)], (40, 40, 200, 255)).save(d + "/hat.png")           # 4 art px above the body
+`;
+  const dir = path.join(TMP, "parts-in");
+  fs.mkdirSync(dir, { recursive: true });
+  const mk = spawnSync(PY, ["-I", "-c", make, dir], { encoding: "utf8" });
+  assert.equal(mk.status, 0, mk.stderr);
+  const out = path.join(TMP, "parts-out");
+  const r = spawnSync(PY, ["-I", SPRITE, "parts", `tail=${dir}/tail.png`, `leg=${dir}/leg.png`, `body=${dir}/body.png`, `hat=${dir}/hat.png`, "--body", "body", "--out", out, "--colours", "8"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const rep = JSON.parse(r.stdout);
+  assert.ok(Math.abs(rep.pixel.period - 10) < 0.3, `pixel period ${rep.pixel.period} ≈ 10`);
+  assert.ok(rep.canvas.every((v) => v >= 32 && v <= 34), `native canvas 32-34 art px, got ${rep.canvas}`);
+  const rig = JSON.parse(fs.readFileSync(path.join(out, "rig.json"), "utf8"));
+  assert.deepEqual(rig.order, ["tail", "leg", "body", "hat"]);
+  const P = Object.fromEntries(rig.parts.map((p) => [p.name, p]));
+  // leg joint: at the top of the leg, where it meets the body (art y ≈ 19-20, x ≈ 14-17)
+  assert.ok(P.leg.joint[1] >= 18 && P.leg.joint[1] <= 22 && P.leg.joint[0] >= 13 && P.leg.joint[0] <= 18, `leg joint ${P.leg.joint}`);
+  // tail joint: at the tail's right end, by the body (x ≈ 12-13)
+  assert.ok(P.tail.joint[0] >= 11 && P.tail.joint[0] <= 14, `tail joint ${P.tail.joint}`);
+  assert.equal(P.leg.parent, "body");
+  assert.equal(P.hat.detached, true);
+  assert.deepEqual(rep.detached, ["hat"]);
+  for (const n of ["tail", "leg", "body", "hat", "apart"]) assert.ok(fs.existsSync(path.join(out, `${n}.png`)), `${n}.png written`);
+  // all parts share one canvas size
+  const sizes = spawnSync(PY, ["-I", "-c", "import sys; from PIL import Image; print({Image.open(f).size for f in sys.argv[1:]})", ...["tail", "leg", "body", "hat"].map((n) => path.join(out, `${n}.png`))], { encoding: "utf8" });
+  assert.equal(sizes.stdout.trim().split("),").length, 1, `one canvas size: ${sizes.stdout}`);
 });
 
 test("every skill's example input passes its endpoint's schema", () => {

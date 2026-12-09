@@ -1,14 +1,15 @@
 ---
 name: game-sprites
-description: "Make game sprites with Nano Banana 3 on fal.ai. Animated sprite sheets: a character picture, then one sheet per action (run, jump, attack…), cleaned into game-ready frames with one pixel size and palette, plus an atlas for Phaser, PixiJS or Godot. Sprite stacking: fake-3D pixel-art vehicles, props and buildings you can turn, from a 4-view sheet. Use when the user wants sprites, a sprite sheet, character animation frames, pixel art game assets, or a rotatable / sprite-stacked object."
+description: "Make game sprites with Nano Banana 3 on fal.ai. Animated sprite sheets: a character picture, then one sheet per action (run, jump, attack…), cleaned into game-ready frames with one pixel size and palette, plus an atlas for Phaser, PixiJS or Godot. Sprite stacking: fake-3D pixel-art vehicles, props and buildings you can turn, from a 4-view sheet. Layer splitting: a character cut into parts with joints for cutout (skeletal) animation, and a background split into parallax layers. Use when the user wants sprites, a sprite sheet, character animation frames, pixel art game assets, a rotatable / sprite-stacked object, a rigged cutout character, or parallax backgrounds."
 ---
 
 # Game sprites with Nano Banana 3
 
-A workflow tested on fal (`google/nano-banana-3` and `/edit`, December 2026). Two kinds of sprite:
+A workflow tested on fal (`google/nano-banana-3`, `/edit` and `/layer-decomposition`, December 2026):
 
 - **Animated sprite sheet** (a character that runs, jumps, attacks): section A.
 - **Sprite stacking**, fake 3D you can turn (top-down vehicles, props, buildings): section B.
+- **Layer splitting**: a character cut into parts that move on joints (no frames to generate), or a background split into parallax layers: section C.
 
 Run fal calls with the plugin's script, as in the `nano-banana-3` skill (its guide has the cost table and every field):
 
@@ -23,6 +24,7 @@ The cleaner is `${CLAUDE_PLUGIN_ROOT}/skills/game-sprites/scripts/sprite_sheet.p
 - A 2K sheet with `thinking_level: "high"` is about $0.07–0.09.
 - One character with three actions is about $0.30.
 - A 4-view sheet for stacking is about $0.07.
+- Layer splitting bills every returned layer as an image: 6 layers at 1K is about $0.25.
 
 Save every result so nothing is paid for twice.
 
@@ -141,3 +143,61 @@ python3 <sprite-stacking>/scripts/views_to_slices.py views.png slices.png --slic
 - **Round things** (towers, pots, trees): add `--round`.
 - **Anything that isn't a vehicle:** add `--top-nose down`.
 - **Check before using:** look at `check.png` (8 angles) first. `viewer.html` turns the object and exports a 16-direction sheet.
+
+## C. Layer splitting: cutout characters and parallax backgrounds
+
+`google/nano-banana-3/layer-decomposition` cuts one picture into 3–6 layers on the same canvas and paints in what was hidden behind nearer layers. Settings:
+- `layers`: one description per layer (overrides `num_layers`). Layer 0 is the filled-in background; then the parts back to front.
+- `resolution`: `"1K"` (every layer is billed as an output image)
+- `aspect_ratio`: the source picture's
+- `thinking_level`: `"high"` (the default)
+
+The call takes 1–2 minutes for 6 layers, and about 1 minute for 4.
+
+**Gotcha: fal returns the layers in a different order than its docs say.** The docs say `layers[0]` is the background. In the tests, the parts came first, in the order you listed them, and the **background came last**. Find the background by checking which layer is opaque before using the result.
+
+### A character cut into parts (cutout / skeletal animation)
+
+1. **Put a transparent character on a flat background first.** Composite it onto plain light grey, so layer 0 has a background to fill.
+2. **Call layer-decomposition** with 6 layers: the background, then the parts back to front. Name each part, and ask for the hidden part of each to be painted in. Tested descriptions for a side-view character:
+   - `the plain flat light grey background with the whole fox removed`
+   - `the fox tail on its own, complete, including the base of the tail that was hidden behind the body`
+   - `the far leg with its green boot on its own, complete, including the top of the leg that was hidden behind the body`
+   - `the body: torso, head, ears, red scarf and brown backpack, complete, including the parts that were hidden behind the near arm and near leg`
+   - `the near leg with its green boot on its own, complete`
+   - `the near arm on its own, complete`
+
+   With this `prompt`:
+   ```
+   Split this pixel-art fox character into separate body parts for 2D cutout (skeletal) animation. Keep every part at its EXACT original pixel position and size (do not re-centre, enlarge or crop any layer). Paint in the parts hidden behind other parts, so each part can rotate at its joint without showing gaps. Keep the same hard-pixel pixel art style, zero anti-aliasing.
+   ```
+3. **Make the parts (free):**
+   ```bash
+   python3 sprite_sheet.py parts tail=t.png far_leg=fl.png body=b.png near_leg=nl.png near_arm=na.png --body body --out fox_parts/ --ref character.png
+   ```
+   - List the layers back to front, without the background.
+   - For pixel art, it snaps every part to one shared pixel grid (`--pixel auto`), so they stay lined up. For painted art, use `--pixel off`.
+   - It writes `<name>.png` for each part, all on the same canvas.
+   - `rig.json` holds the draw order, plus a joint and a box for each part. A joint is where the part touches the body; the body's own joint is its hips.
+   - `apart.png` shows the parts pulled apart with their joints, so you can check the cut.
+   - In the test, all 5 parts came out clean, and the stacked parts matched the original outline exactly.
+4. **Animate** by rotating each part about its joint, drawn in `order`: Godot Skeleton2D / Polygon2D, Spine, or plain code. For crisp pixel art, rotate at the native size and then scale up with nearest-neighbour.
+
+Compared with sheets (section A): one generation covers every animation, and the character can never drift between them. The motion is stiffer, though: limbs swing and the body stays rigid.
+
+### A background split into parallax layers
+
+Tested on a painted 9:16 game background, with 4 layers:
+- `the sky with its clouds and the warm sun glow, filled in all the way down to the bottom of the canvas with everything else removed`
+- `the far sea with the distant rock islands, complete: continue the sea underneath the cliffs and the ground so the layer has no holes`
+- `the rocky cliffs …, complete, including their bases that were hidden behind the ground`
+- `the grassy foreground ground with the dirt path, stones and plants`
+
+With this `prompt`:
+```
+Split this game background into depth layers for parallax scrolling. Keep every element at its EXACT original pixel position and size (do not re-centre, enlarge or crop any layer). Every layer must be complete: paint in what is hidden behind nearer layers, so the layers can slide sideways at different speeds without showing gaps. Keep the same painted style.
+```
+
+- **Result:** the stacked layers matched the original closely (average difference 3 of 255). The sea continued under the cliffs and ground, so no holes opened when the layers slid.
+- **Use it:** draw the layers back to front, slightly larger than the screen (about 14%), and move each by the camera offset times its depth (sky 0.1, far 0.35, mid 0.7, front 1.0).
+
