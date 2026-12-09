@@ -1,0 +1,8 @@
+{
+  "name": "devoreum-gen",
+  "description": "Generate video (Veo 3.1, incl. start/end frame), music (Lyria), images and text (Gemini, Nano Banana) through Devoreum's hosted devoreum-gen service with one dependency-free `dgen` script. Guarded by spend caps and rate limits.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Devoreum"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "devoreum-fal",
-  "description": "Devoreum's fal.ai plugins for Aethernum team workspaces.",
+  "description": "Devoreum's media-generation plugins for Aethernum team workspaces (fal.ai and devoreum-gen).",
   "owner": {
     "name": "Devoreum"
   },
@@ -11,6 +11,13 @@
       "description": "fal.ai image generation (Nano Banana 3, Nano Banana Lite, Seedream 5.0 Lite) and 3D (Meshy 7.1 / 7.5 text and image to 3D, rigging, animation, retexture, relief), with every endpoint's full schema in its skill and one script that runs any of them.",
       "version": "1.0.0",
       "source": "./plugins/fal-media",
+      "category": "media"
+    },
+    {
+      "name": "devoreum-gen",
+      "description": "Video (Veo 3.1), music (Lyria), images and text (Gemini, Nano Banana) through Devoreum's hosted devoreum-gen service, with one dependency-free `dgen` script, spend caps and rate limits.",
+      "version": "1.0.0",
+      "source": "./plugins/devoreum-gen",
       "category": "media"
     }
   ]
