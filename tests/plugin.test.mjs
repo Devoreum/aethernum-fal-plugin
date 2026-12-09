@@ -3,7 +3,7 @@
 //   - bad inputs are refused before anything is sent
 //   - the whole fal protocol (submit / status / result / cancel / upload / multipart / downloads)
 //     against a local fake fal that checks every request the way fal's official client sends it
-//   - the generated files match the catalog (every endpoint has a schema + a SKILL.md section)
+//   - the generated files match the catalog (every endpoint has a schema + a SKILL.md section with fal's price)
 //
 // Run: node --test tests/
 import { test, after } from "node:test";
@@ -44,6 +44,8 @@ test("every endpoint in the catalog has its schema file and a section in its SKI
       assert.equal(s.endpoint_id, ep.id);
       assert.ok(s.input?.properties && s.output?.properties, `${ep.id}: input and output schemas`);
       assert.ok(md.includes(`## \`${ep.id}\``), `${ep.id}: section in ${skill.name}/SKILL.md`);
+      const section = md.slice(md.indexOf(`## \`${ep.id}\``)).split(/\n## `/)[0];
+      assert.match(section, /\n\*\*Price\*\* \(fal's model page\): \S/, `${ep.id}: fal's price in its section`);
       // Every input field of fal's schema is listed in the skill.
       for (const field of Object.keys(s.input.properties)) assert.ok(md.includes(`| \`${field}\``), `${ep.id}: field ${field} listed`);
     }

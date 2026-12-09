@@ -50,6 +50,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Meshy 7.5 Text to 3D** · text-to-3d — Meshy 7.5 generates detailed 3D models from text descriptions, translating object shapes, structural details, and surface ornamentation into geometry.
 
+**Price** (fal's model page): A base model without textures costs $0.80. Adding 2K or 4K textures brings the total to $1.20, or $1.40 with 8K textures. Optional Ultra geometry adds $0.20, low-poly generation adds $0.40, auto-rigging adds $0.20, and animation adds $0.12 per action. A model with 2K textures, low-poly generation, auto-rigging, and one animation costs $1.92.
+
 Example:
 
 ```bash
@@ -142,6 +144,8 @@ Full JSON Schema: `schemas/meshy__v7.5__text-to-3d.json` (input and output, exac
 ## `meshy/v7.5/image-to-3d`
 
 **Meshy 7.5 Image to 3D** · image-to-3d — Meshy 7.5 generates detailed 3D models from a single reference image, reconstructing object shapes, surface details, and raised or engraved lettering as geometry.
+
+**Price** (fal's model page): A base model without textures costs $0.80. Adding 2K or 4K textures brings the total to $1.20, or $1.40 with 8K textures. Optional Ultra geometry adds $0.20, low-poly generation adds $0.40, auto-rigging adds $0.20, and animation adds $0.12 per action. A model with 2K textures, low-poly generation, auto-rigging, and one animation costs $1.92.
 
 Example:
 
@@ -244,6 +248,8 @@ Full JSON Schema: `schemas/meshy__v7.5__image-to-3d.json` (input and output, exa
 ## `meshy/v7.5/multi-image-to-3d`
 
 **Meshy 7.5 Multi Image to 3D** · image-to-3d — Meshy 7.5 generates detailed 3D models from multiple reference images, combining different viewpoints to reconstruct object geometry and surface details.
+
+**Price** (fal's model page): A base model without textures costs $0.80. Adding 2K or 4K textures brings the total to $1.20, or $1.40 with 8K textures. Optional Ultra geometry adds $0.20, low-poly generation adds $0.40, auto-rigging adds $0.20, and animation adds $0.12 per action. A model with 2K textures, low-poly generation, auto-rigging, and one animation costs $1.92.
 
 Example:
 

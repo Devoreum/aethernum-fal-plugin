@@ -1,6 +1,6 @@
 ---
 name: nano-banana-3-tools
-description: "Nano Banana 3 image tools on fal.ai: upsample (upscale), svg-layering (layered editable SVG), segment (object cutouts as transparent PNGs), layer-decomposition, dense-perception and video-to-image. Use when the user wants to upscale an image, get an editable/layered SVG, cut objects out, split an image into layers, run dense perception, or make an image from a video. Holds the full input/output schema of every endpoint."
+description: "Nano Banana 3 image tools on fal.ai: upsample (upscale), svg-layering (layered editable SVG), segment (object cutouts as transparent PNGs), layer-decomposition, dense-perception and video-to-image. Use when the user wants to upscale an image, get an editable/layered SVG, cut objects out, split an image into layers, run dense perception, or make an image from a video. Holds the full input/output schema of every endpoint, what each call costs, and tips per tool."
 ---
 
 # Nano Banana 3 tools — upsample, SVG layering, segment, layer decomposition, dense perception, video to image
@@ -15,6 +15,35 @@ Generated from fal's own API (`tools/build-skills.mjs`) — field lists and `sch
 - Split an image into layers: `google/nano-banana-3/layer-decomposition`.
 - Dense perception tasks on an image: `google/nano-banana-3/dense-perception` (`task` is required).
 - An image from a video (or YouTube URL): `google/nano-banana-3/video-to-image`.
+
+## What a call costs
+
+fal bills these tools by tokens (fal's exact rates are under each endpoint below). The output images are most of the cost, and each one depends on `resolution`:
+
+| `resolution` | Output image tokens | About, per image on fal |
+|---|---|---|
+| 1K | 1,120 | $0.040 |
+| 2K | 1,680 | $0.059 |
+| 4K | 3,780 | $0.133 |
+| 8K | 11,340 | $0.400 |
+
+Tokens per tier are Google's (Nano Banana 3 model spec); the price is fal's output image rate, $35.294 per 1M tokens.
+
+- Every returned image is billed: each `segment` cutout, each `layer-decomposition` layer (4 layers at 2K cost four times the 2K price), each `upsample` output.
+- `upsample`, `segment`, `layer-decomposition` and `dense-perception` default to `2K`; `svg-layering` and `video-to-image` default to `1K`.
+- `upsample` does no thinking, so you pay for the input and the output image only. The others also bill thinking tokens at the text output rate.
+- Before a paid call, tell the user the endpoint, the resolution, how many images or layers, and this estimate.
+
+## Tips per tool
+
+- **`upsample`:** images only, no prompt; composition and aspect ratio are kept. 8K needs an input of at least 2K, so a 1K image goes 1K → 2K → 8K in two calls.
+- **`svg-layering`:** put the exact text in quotes (`clean title 'PARIS JAZZ 2026'`); it comes back as live `<text>` in the SVG. Google caps the raster images embedded in the SVG at 2K. Look at `preview_image` to check the result.
+- **`segment`:** list what to cut out in `objects` (up to 10). In a crowded scene, also send `marked_image_url`: a copy of the image with a bold red box, circle or arrow on the target, while `image_url` stays clean. `placement: "original"` keeps canvas coordinates for putting the cutout back; `centered` gives a ready-made sticker. Use `thinking_level: "high"` for several objects.
+- **`layer-decomposition`:** set `aspect_ratio` to the source image's. Layer 0 is the background with everything removed and filled in; layers 1…N are transparent and aligned to the same canvas. To change one layer, edit it with `google/nano-banana-3/edit` and stack the layers back in order.
+- **`dense-perception`:** returns a picture of the result, not raw numbers: flat-colour masks for `instance_segmentation` (set `target`), a rainbow depth gradient for `metric_depth`, an RGB normal map for `surface_normals`. Use `prompt` for edge cases, e.g. treat glass as opaque.
+- **`video-to-image`:** a video file up to 15 MB or a YouTube URL in `video_url`; add `image_urls` (up to 14) as references, e.g. a logo to put on the poster.
+
+Sources: Google's [Nano Banana 3 model spec](https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3), [developer guide](https://docs.cloud.google.com/gemini/platform/models/guides/gemini-nano-banana-3) and [launch post](https://blog.google/innovation-and-ai/models-and-research/gemini-models/nano-banana-3/) (8 December 2026).
 
 ## How to run
 
@@ -62,6 +91,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Nano Banana 3 Upsample** · image-to-image — Nano Banana 3 Upsample by Google upscales images to higher resolutions while enhancing fine details, textures, and visual clarity.
 
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
+
 Example:
 
 ```bash
@@ -89,6 +120,8 @@ Full JSON Schema: `schemas/google__nano-banana-3__upsample.json` (input and outp
 ## `google/nano-banana-3/svg-layering`
 
 **Nano Banana 3 SVG Layering** · image-to-image — Nano Banana 3 SVG Layering by Google generates layered SVG graphics with editable text and independently editable visual elements.
+
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
 
 Example:
 
@@ -123,6 +156,8 @@ Full JSON Schema: `schemas/google__nano-banana-3__svg-layering.json` (input and 
 ## `google/nano-banana-3/segment`
 
 **Nano Banana 3** · image-to-image — Nano Banana 3 by Google extracts objects from images as transparent PNG cutouts, using text descriptions or visual markup to select subjects and control their placement.
+
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
 
 Example:
 
@@ -159,6 +194,8 @@ Full JSON Schema: `schemas/google__nano-banana-3__segment.json` (input and outpu
 
 **Nano Banana 3** · image-to-image — Nano Banana 3 by Google decomposes an image into 3 to 6 aligned PNG layers, with an inpainted background and transparent foreground objects for compositing.
 
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
+
 Example:
 
 ```bash
@@ -192,6 +229,8 @@ Full JSON Schema: `schemas/google__nano-banana-3__layer-decomposition.json` (inp
 ## `google/nano-banana-3/dense-perception`
 
 **Nano Banana 3** · image-to-image — Nano Banana 3 by Google turns images into pixel-aligned PNG maps for instance segmentation, metric depth estimation, and surface normals, guided by text instructions.
+
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
 
 Example:
 
@@ -227,6 +266,8 @@ Full JSON Schema: `schemas/google__nano-banana-3__dense-perception.json` (input 
 ## `google/nano-banana-3/video-to-image`
 
 **Nano Banana 3 Video to Image** · unknown — Nano Banana 3 Video to Image by Google generates images from video inputs and text instructions, leveraging temporal context and visual understanding, with support for direct video and YouTube URLs.
+
+**Price** (fal's model page): Text/thinking tokens (per 1M): **$1.764** input, **$8.823** output. Image tokens (per 1M): **$1.764** input, **$35.294** output. Changing the **resolution** parameter significantly affects cost; by default we use **1K**.
 
 Example:
 

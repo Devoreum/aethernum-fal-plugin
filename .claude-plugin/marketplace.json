@@ -9,7 +9,7 @@
     {
       "name": "fal-media",
       "description": "fal.ai image generation (Nano Banana 3, Nano Banana Lite, Seedream 5.0 Lite) and 3D (Meshy 7.1 / 7.5 text and image to 3D, rigging, animation, retexture, relief), with every endpoint's full schema in its skill and one script that runs any of them.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "source": "./plugins/fal-media",
       "category": "media"
     }

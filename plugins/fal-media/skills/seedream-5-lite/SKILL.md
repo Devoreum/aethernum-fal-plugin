@@ -49,6 +49,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Seedream** · text-to-image — Text to Image endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent text-to-image generation.
 
+**Price** (fal's model page): $0.035 per images
+
 Example:
 
 ```bash
@@ -84,6 +86,8 @@ Full JSON Schema: `schemas/bytedance__seedream__v5__lite__text-to-image.json` (i
 ## `bytedance/seedream/v5/lite/edit`
 
 **Seedream** · image-to-image — Image editing endpoint for the fast Lite version of Seedream 5.0, supporting high quality intelligent image editing with multiple inputs.
+
+**Price** (fal's model page): $0.035 per images
 
 Example:
 

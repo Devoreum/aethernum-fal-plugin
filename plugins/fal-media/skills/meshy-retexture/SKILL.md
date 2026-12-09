@@ -46,6 +46,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Meshy 7 Retexture** · 3d-to-3d — Meshy 7 retexture applies new textures to an existing 3D model from a text prompt or a reference image, with optional PBR maps.
 
+**Price** (fal's model page): Your request will cost **$0.30** per retextured model at 2K or 4K resolution, or **$0.45** at 8K resolution. PBR maps are included at no extra cost.
+
 Example:
 
 ```bash

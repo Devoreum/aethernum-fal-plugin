@@ -3,12 +3,14 @@
 //
 //   https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<id>   each endpoint's OpenAPI spec
 //   https://api.fal.ai/v1/models?endpoint_id=<id>                   its name, category, status
+//   https://fal.ai/models/<id>/llms.txt                             its price (the "## Pricing" section)
 //   https://docs.meshy.ai/en/api/animation-library                  the animation IDs fal's rigging schema links
 //
 // Writes, per skill in tools/catalog.mjs:
 //   plugins/fal-media/skills/<skill>/SKILL.md                 when to use it, how to run it, every field
 //   plugins/fal-media/skills/<skill>/schemas/<endpoint>.json  fal's input + output JSON Schema, as fal gives it
 // and plugins/fal-media/skills/meshy-rigging/references/animation-library.md
+// plus, where the catalog names one, the hand-written guide in tools/guides/.
 //
 // Usage: node tools/build-skills.mjs            (re-fetch everything and rewrite)
 //        node tools/build-skills.mjs --check    (exit 1 if anything fal returns now differs from the repo)
@@ -25,18 +27,20 @@ const CHECK = process.argv.includes("--check");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function getJson(url) {
+async function fetchOk(url) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     if (res.ok) {
       await sleep(400); // fal rate-limits its public model list
-      return res.json();
+      return res;
     }
     if (attempt >= 6 || (res.status !== 429 && res.status < 500)) throw new Error(`${url} → HTTP ${res.status}`);
     const wait = Number(res.headers.get("retry-after")) * 1000 || 2000 * 2 ** (attempt - 1);
     await sleep(Math.min(wait, 30_000));
   }
 }
+const getJson = async (url) => (await fetchOk(url)).json();
+const getText = async (url) => (await fetchOk(url)).text();
 
 const fileName = (id) => id.replaceAll("/", "__") + ".json";
 
@@ -93,6 +97,44 @@ function endpointSchemas(id, spec) {
     input: canonical(inline(inRef, defs)),
     output: canonical(inline(outRef, defs)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// fal's price → one line per endpoint, and a cost table for token-billed models
+// ---------------------------------------------------------------------------
+
+/** The "## Pricing" section of an endpoint's llms.txt on fal, as one line. */
+function falPrice(id, llms) {
+  const lines = llms.split("\n");
+  const start = lines.findIndex((l) => l.trim() === "## Pricing");
+  if (start < 0) throw new Error(`${id}: no "## Pricing" section on fal's model page`);
+  const out = [];
+  for (const l of lines.slice(start + 1)) {
+    if (l.startsWith("## ")) break;
+    const t = l.trim().replace(/^[-*]\s+/, "").replace(/^\*\*Price\*\*:\s*/, "");
+    if (t && !t.startsWith("For more details, see")) out.push(t);
+  }
+  if (!out.length) throw new Error(`${id}: empty "## Pricing" section on fal's model page`);
+  return out.join(" ");
+}
+
+/** fal's output image token rate (USD per 1M tokens), from its price text; null if not stated. */
+function imageOutputRate(price) {
+  const m =
+    price.match(/Image tokens \(per 1M\):\s*\*\*\$[\d.]+\*\* input,\s*\*\*\$([\d.]+)\*\* output/i) ??
+    price.match(/output image tokens cost \$([\d.]+) per million/i);
+  return m ? Number(m[1]) : null;
+}
+
+function costTable(skill, built) {
+  const rates = [...new Set(built.map((b) => imageOutputRate(b.price)).filter((r) => r !== null))];
+  if (rates.length !== 1) throw new Error(`${skill.name}: expected one output image token rate in fal's prices, found ${rates.length ? rates.join(", ") : "none"}`);
+  const [rate] = rates;
+  const head = "| `resolution` | Output image tokens | About, per image on fal |\n|---|---|---|";
+  const body = Object.entries(skill.imageTokens)
+    .map(([tier, tokens]) => `| ${tier} | ${tokens.toLocaleString("en-US")} | $${((tokens * rate) / 1e6).toFixed(3)} |`)
+    .join("\n");
+  return `${head}\n${body}\n\nTokens per tier are Google's (Nano Banana 3 model spec); the price is fal's output image rate, $${rate} per 1M tokens.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -195,10 +237,14 @@ function table(list, withRequired) {
 
 const RUN = "node \"${CLAUDE_PLUGIN_ROOT}/scripts/fal.mjs\"";
 
-function skillMd(skill, built) {
+function skillMd(skill, built, guide) {
   const fm = `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n`;
   const lines = [fm, `# ${skill.title}`, "", "Generated from fal's own API (`tools/build-skills.mjs`) — field lists and `schemas/*.json` are fal's schemas as fal publishes them.", ""];
   lines.push("## When to use which endpoint", "", ...skill.when.map((w) => `- ${w}`), "");
+  if (guide) {
+    if (guide.includes("{{cost-table}}") && !skill.imageTokens) throw new Error(`${skill.name}: guide has {{cost-table}} but the catalog gives no imageTokens`);
+    lines.push(guide.replace("{{cost-table}}", () => costTable(skill, built)).trim(), "");
+  }
   lines.push(
     "## How to run",
     "",
@@ -229,9 +275,10 @@ function skillMd(skill, built) {
       ...shapes,
     );
   }
-  for (const { ep, s, meta } of built) {
+  for (const { ep, s, meta, price } of built) {
     lines.push(`## \`${ep.id}\``, "");
     if (meta?.display_name || meta?.description) lines.push(`**${meta.display_name ?? ep.id}**${meta.category ? ` · ${meta.category}` : ""}${meta.description ? ` — ${meta.description}` : ""}`, "");
+    lines.push(`**Price** (fal's model page): ${price}`, "");
     lines.push("Example:", "", "```bash", `${RUN} ${ep.id.startsWith("meshy/") ? "submit" : "run"} ${ep.id} --input '${JSON.stringify(ep.example)}'`, "```", "");
     lines.push("### Input", "", table(rows(s.input, s.input.required ?? []), true), "");
     lines.push("### Output", "", table(rows(s.output, s.output.required ?? []), false), "");
@@ -291,16 +338,18 @@ async function main() {
       const list = await getJson(`https://api.fal.ai/v1/models?endpoint_id=${encodeURIComponent(ep.id)}`);
       const meta = list.models?.find((m) => m.endpoint_id === ep.id)?.metadata ?? null;
       if (meta?.status && meta.status !== "active") console.warn(`warning: ${ep.id} is ${meta.status} on fal`);
+      const price = falPrice(ep.id, await getText(`https://fal.ai/models/${ep.id}/llms.txt`));
       const ids = s.input.properties?.animation_action_ids?.description?.match(/\[0,\s*(\d+)\]/);
       if (ids) maxAnimId = Number(ids[1]);
-      built.push({ ep, s, meta });
+      built.push({ ep, s, meta, price });
       files.set(
         path.join(SKILLS_DIR, skill.name, "schemas", fileName(ep.id)),
         JSON.stringify({ endpoint_id: ep.id, server: s.server, submit_path: s.submitPath, input: s.input, output: s.output }, null, 2) + "\n",
       );
       process.stderr.write(`  ${ep.id}\n`);
     }
-    files.set(path.join(SKILLS_DIR, skill.name, "SKILL.md"), skillMd(skill, built) + "\n");
+    const guide = skill.guide ? await fs.readFile(path.join(ROOT, "tools", "guides", skill.guide), "utf8") : null;
+    files.set(path.join(SKILLS_DIR, skill.name, "SKILL.md"), skillMd(skill, built, guide) + "\n");
   }
   if (maxAnimId === null) throw new Error("fal's rigging schema no longer states the animation ID range");
   const anim = await animationLibrary(maxAnimId);

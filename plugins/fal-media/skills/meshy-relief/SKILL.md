@@ -46,6 +46,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Meshy Relief** · image-to-3d — Meshy Relief converts an image into a 3D relief model with a raised surface and a flat back.
 
+**Price** (fal's model page): Your request will cost **$0.80** per generation.
+
 Example:
 
 ```bash
