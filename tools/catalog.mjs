@@ -21,7 +21,8 @@ export const PLUGIN = {
 export const MARKETPLACE = {
   name: "devoreum-fal",
   owner: { name: "Devoreum" },
-  description: "Devoreum's fal.ai plugins for Aethernum team workspaces.",
+  // The marketplace's own description; other plugins' entries in marketplace.json are kept by the build.
+  description: "Devoreum's media-generation plugins for Aethernum team workspaces (fal.ai and devoreum-gen).",
 };
 
 /**

@@ -488,6 +488,23 @@ test("fal's errors come back with fal's message, never the key", async () => {
   assert.doesNotMatch(r.stderr + r.stdout, /test-key-123/);
 });
 
+test("the build writes only fal-media's marketplace entry and keeps the other plugins", async () => {
+  const { marketplaceJson } = await import("../tools/marketplace.mjs");
+  const { PLUGIN, MARKETPLACE } = await import("../tools/catalog.mjs");
+  const file = path.join(ROOT, ".claude-plugin", "marketplace.json");
+  const now = fs.readFileSync(file, "utf8");
+  // the committed file is what the build would write (no network needed for this part)
+  assert.equal(marketplaceJson(now, PLUGIN, MARKETPLACE), now, "marketplace.json matches the build");
+  // another plugin's entry survives a version bump, in its place; a missing fal-media entry is added first
+  const other = { name: "other", description: "x", version: "9.9.9", source: "./plugins/other", category: "media" };
+  const before = JSON.stringify({ plugins: [{ name: PLUGIN.name, version: "0.0.1" }, other] });
+  const after = JSON.parse(marketplaceJson(before, { ...PLUGIN, version: "7.0.0" }, MARKETPLACE));
+  assert.deepEqual(after.plugins.map((p) => [p.name, p.version]), [[PLUGIN.name, "7.0.0"], ["other", "9.9.9"]]);
+  assert.deepEqual(after.plugins[1], other);
+  const added = JSON.parse(marketplaceJson(JSON.stringify({ plugins: [other] }), PLUGIN, MARKETPLACE));
+  assert.deepEqual(added.plugins.map((p) => p.name), [PLUGIN.name, "other"]);
+});
+
 // ---- devoreum-gen plugin: manifest, marketplace entry, and the dgen script against a fake service ----
 test("devoreum-gen plugin is registered and carries no secrets", () => {
   const mk = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
