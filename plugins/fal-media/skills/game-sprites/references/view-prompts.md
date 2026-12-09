@@ -91,3 +91,73 @@ Image 1 is a 4x4 grid of square cells. Image 2 shows the art style only: do NOT 
 ```
 
 Cut with `tiles --iso --tile 32`.
+
+## Fixes (tested after the first round)
+
+### Platformer dirt fill: four flat variants
+
+Inputs:
+- **Grid:** `grid_2x2.png` from `sprite_sheet.py grid grid_2x2.png --cols 2 --rows 2 --cell 512x512`.
+- **Dirt sample:** a crop of flat dirt from the edge of the tileset's dirt chunk, away from its lighter middle (a few hundred px square).
+- **Hex codes:** the dirt's main colours, read from that crop.
+
+`/edit` with these settings:
+- `image_urls`: `[grid_2x2.png, dirt_sample.png]`
+- `resolution`: `"1K"`
+- `aspect_ratio`: `"1:1"`
+- `background`: `"opaque"`
+- `thinking_level`: `"high"`
+
+The call takes about 50 s. Cut with `tiles --grid 2x2 --tile 16`.
+
+```
+Image 1 is a 2x2 grid of square cells. Image 2 is a sample of an underground dirt texture in pixel art: base colour dark brown #5C3424 with a few lighter specks #7C442C and darker specks #5C341C. Draw four TEXTURE SWATCHES of exactly this dirt, one per cell: each swatch is a square cut out of a large, flat dirt wall, NOT a block, mound or clump: it fills its whole cell edge to edge with the base colour #5C3424, has exactly the same brightness at its centre and at its edges, and its specks are spread evenly right up to all four edges, so the swatch repeats seamlessly next to copies of itself. No lighter patch, no darker rim, no outline, no border, no shading, no highlight, no lighting at all. The four swatches have the same base colour and the same speck density: 1 specks only, 2 specks and two tiny pebbles, 3 specks and a thin root line, 4 specks and one small grey buried stone. Each swatch is a 16x16-pixel tile scaled up. Remove all grid lines. Hard square pixels, zero anti-aliasing, zero text.
+```
+
+### Top-down walk redrawn from a pose guide
+
+Make the guide with `sprite_sheet.py stepguide walk_clean/ --sheet walk.png --rows down,up --out guide.png`.
+
+`/edit` with these settings:
+- `image_urls`: `[guide.png, topdown_character.png]`
+- `resolution`: `"2K"`
+- `aspect_ratio`: `"1:1"`
+- `background`: `"transparent"`
+- `thinking_level`: `"high"`
+
+The call takes about 70 s. Clean with `--anims down,left,right,up` as before.
+
+```
+Image 1 is a rough POSE GUIDE for a 4x4 top-down RPG walk sprite sheet: every cell already shows the exact pose to draw. Image 2 is the character. Redraw image 1 cleanly as the final sprite sheet of the exact character from image 2: same proportions, colours, outfit, pixel size, outline and three-quarter top-down camera, and in every cell EXACTLY the pose shown in the guide. Row 1 faces down toward the camera and row 4 faces up away from it: in frames 1 and 3 of those rows one boot is lifted clearly higher than the other (frame 1 one side, frame 3 the other side), and in frames 2 and 4 both boots are planted; keep those differences, they are the walk. Rows 2 and 3 (walking left and right) are already right: keep their poses. Fix the mistakes in the rough guide: clean outlines, a whole tail, no stray pixels. Centre each frame in its cell at the same scale with the planted feet on the same line. Plain empty transparent background, no texture, no colour behind the frames. Hard-pixel pixel art, zero anti-aliasing, crisp silhouette edges, zero drop shadow, zero outer glow, zero text.
+```
+
+### Top-down props at the character's scale
+
+`/edit` with these settings:
+- `image_urls`: `[grid_2x2.png, topdown_tileset_sheet.png, topdown_character.png]`
+- `resolution`: `"1K"`
+- `aspect_ratio`: `"1:1"`
+- `background`: `"transparent"`
+- `thinking_level`: `"high"`
+
+The call takes about 70 s. Cut with `tiles props.png --out props/ --period 10.67`.
+
+```
+Image 1 is a 2x2 grid of square cells; in the game every cell is 48x48 pixels (3x3 map tiles of 16 pixels). Image 2 is the top-down RPG tileset: use exactly its pixel art style, outline and palette. Image 3 is the player character, who is 32 pixels tall in the game (two map tiles). Draw four top-down RPG map props at the SAME pixel scale as that 32-pixel character, so they look right next to him: each prop stands at the bottom centre of its own cell on an empty background. 1 a big round leafy tree 46 pixels tall and about 40 pixels wide, clearly taller than the character, its trunk at the bottom centre. 2 a tall pine tree 46 pixels tall. 3 a round bush about 20 pixels wide and 16 pixels tall. 4 a grey boulder about 24 pixels wide and 18 pixels tall. Each cell is a 48x48-pixel area scaled up; draw every prop with that same pixel size. Remove all grid lines. Hard square pixels, zero anti-aliasing, zero text, zero drop shadows.
+```
+
+### Top-down path corner set (autotile)
+
+`/edit` with these settings:
+- `image_urls`: `[grid_4x4.png, topdown_tileset_sheet.png]`
+- `resolution`: `"2K"`
+- `aspect_ratio`: `"1:1"`
+- `background`: `"transparent"`
+- `thinking_level`: `"high"`
+
+The call takes about 2 min and returns an opaque sheet; that is fine for `--grid`. Cut with `tiles --grid 4x4 --tile 16`.
+
+```
+Image 1 is a 4x4 grid of square cells. Image 2 is a top-down RPG tileset: use exactly its grass, its dirt path and its grass border along the path (same colours, pixel size and style). Draw a dirt-path AUTOTILE set on grass, one 16x16-pixel tile per cell scaled up, every tile filling its cell edge to edge. Rows 1 to 3, columns 1 to 3 together are ONE 3x3 square patch of path surrounded by grass, painted as a single joined picture: its 4 corner cells are the outer corners of the path (grass on the two outer sides, the border rounded), its 4 middle-edge cells are straight path edges with the same grass border as image 2, and its centre cell is plain path. Column 4 holds the 4 inner corners, each plain path with grass only in one corner, its border rounded the same way: row 1 grass in the top-left corner, row 2 grass in the top-right corner, row 3 grass in the bottom-left corner, row 4 grass in the bottom-right corner. Row 4, columns 1 to 3: plain grass / plain grass with a few small flowers / plain path. The path and the grass have flat, even brightness everywhere: no lighter centre, no vignette, no lighting gradient. Remove all grid lines. Hard square pixels, zero anti-aliasing, zero text, zero drop shadows.
+```
+

@@ -27,6 +27,7 @@ The cleaner is `${CLAUDE_PLUGIN_ROOT}/skills/game-sprites/scripts/sprite_sheet.p
 - A 4-view sheet for stacking is about $0.07.
 - Layer splitting bills every returned layer as an image: 6 layers at 1K is about $0.25.
 - One game view (a tileset, the character redrawn for the camera, a 4-direction walk) is about $0.21. All three views together are about $0.55.
+- The extras that fix known problems: a dirt fill sheet or a props sheet at 1K is about $0.05; a path corner set or a guided walk at 2K is about $0.08–0.09.
 
 Save every result so nothing is paid for twice.
 
@@ -216,7 +217,8 @@ All of them use a 4×4 grid picture made with `sprite_sheet.py grid grid_4x4.png
 Every `tiles` run writes:
 - `tileset.png`: a regular grid (8 per row, every cell the same size), so Tiled, LDtk and Godot's TileSet can use it directly
 - `tiles.json`: where each tile sits in it
-- `repeats.png`: each solid tile laid 3×3. Look at it: the edge check in `report.json` can't see patterns.
+- `repeats.png`: each solid tile laid 3×3, to see patterns by eye
+- `report.json` with `grid_when_repeated`: fills whose outer 2 px are darker or lighter than their inside (`rim` over 6). Such a fill shows a grid when it covers an area, even though its edges match.
 
 ### Platformer (side view)
 
@@ -227,20 +229,50 @@ Every `tiles` run writes:
   python3 sprite_sheet.py tiles tileset_sheet.png --out plat/ --tile 16 --split 1=3x3 --split 2=3x1 --split 3=1x3
   ```
   Pieces you don't split, like the floating block, keep their own shape at the same pixel size.
-- **Check the fill:** the middle of the 3×3 chunk repeats without a seam, but the model shaded the chunk's centre lighter, so a big dirt area shows a checkerboard in `repeats.png` and in the level. Not tested yet: ask for the fill tile on its own as "evenly textured, no lighter centre", or use the edge tiles around a darker fill.
+- **Don't use the chunk's middle as the fill.** The model lights the whole chunk as one object, with a lighter patch in the middle (brightness 77 against 61 around it). The middle tile is that patch, so a big dirt area shows a checkerboard (`rim` −10.9, flagged in `grid_when_repeated`).
+- **Make the fill separately.** One `/edit` call at 1K with a 2×2 grid gives four fill variants. Tested prompt in `references/view-prompts.md`. What made it work:
+  - **Reference:** a crop of the flat dark dirt from the chunk's edge (`crop` it from the sheet), not the chunk.
+  - **Colours:** the dirt's hex codes, read from that crop.
+  - **Wording:** each tile is "a texture swatch cut out of a large, flat dirt wall, NOT a block, mound or clump".
+- **Results:**
+  - **Passing the whole tileset as reference failed:** the model copied its lit chunk and drew four mounds.
+  - **With the swatch reference:** all four repeat both ways with rim 0 to −1.6, and their colour matches the chunk's wall dirt within 3/765, so they join the grass and wall tiles. Mix them at random in the level.
 
 ### Top-down RPG
 
 - **Character:** the redraw gave the same fox facing the camera.
-- **Walk:** the 4-direction sheet (rows down, left, right, up; 4 frames each) kept him the same in every row, with the face or the back and backpack correctly shown. Left, right and up walk well; **the "down" row barely moves its legs**. Check it in `preview.gif`.
+- **Walk:** the 4-direction sheet (rows down, left, right, up; 4 frames each) keeps him the same in every row, with the face or the back and backpack correctly shown. Left and right walk well.
+- **Fix the "down" and "up" rows with a pose guide.**
+  - **The problem:** Nano Banana 3 draws a character walking toward or away from the camera as four near-identical standing poses. Measured on the boots, the "down" row moved 2.5 px over the loop against 8.2 px for left and right.
+  - **What didn't work:** describing each front pose in the prompt ("left boot lifted 3 pixels, knee bent…"). It made no difference, and that attempt also came back on an opaque grey background.
+  - **What works:** showing the poses. `stepguide` builds a rough pose sheet from your cleaned walk, then you ask the model to redraw it cleanly:
+    ```bash
+    python3 sprite_sheet.py stepguide walk_clean/ --sheet walk.png --rows down,up --out guide.png
+    ```
+    In the guide's down and up rows, one foot is lifted in frame 1, both feet are planted in frame 2, the other foot is lifted in frame 3, and both are planted in frame 4. The other rows are copied as they are.
+  - **The redraw:** `/edit` with `[guide.png, character]`, 2K. Tested prompt in `references/view-prompts.md`; it asks for a plain transparent background in so many words.
+  - **Result:** the boots alternate 2 px each way in "down" (lift range 4, was 2) and 3 px in "up" (range 5, was 2). The side rows are unchanged.
 - **Cleaning the walk:** `clean --anims down,left,right,up` names the frames `down_0…up_3` and lists them in `meta.animations`.
   - Phaser: `this.anims.create({ key: "down", frames: this.anims.generateFrameNames("fox", { prefix: "down_", start: 0, end: 3 }), frameRate: 8, repeat: -1 })`
   - Godot: one SpriteFrames animation per row.
 - **Tileset:** the tiles stay in their cells, so cut with `tiles --grid 4x4 --tile 16`.
   - Grass, flowers, path and water repeat smoothly.
   - Path borders and shores repeat along their edge, so straight paths and shorelines work.
-  - A 4×4 sheet has no corner pieces, so curves and pond corners need another sheet (not tested).
-- **Props are too small:** drawn inside one cell, they come out tile-sized, so a tree is smaller than the character. Not tested yet: ask for big props across 2×2 cells, or make them in a separate sheet.
+  - That sheet has no corner pieces. **Add a path corner set:** one 2K call with `[grid_4x4.png, tileset sheet]`. Tested prompt in `references/view-prompts.md`.
+    - **Layout:** rows 1–3 × columns 1–3 are one joined 3×3 path patch on grass (4 rounded outer corners, 4 edges, a flat fill). Column 4 is the 4 inner corners. Row 4 is grass, flowers and plain path.
+    - **Result:** all 16 pieces came out right, and the fill is flat (rim −0.1). Cut it with `tiles --grid 4x4 --tile 16`.
+  - **Place them with the 8-neighbour rule.** Paths must be at least 2 tiles wide. For each path cell:
+    - no path above and to the left → outer top-left (likewise for the other 3 corners)
+    - else no path on one side → that side's edge
+    - else no path on one diagonal → that diagonal's inner corner
+    - else → fill
+
+    Pond corners work the same way with "water" for "path" and "shore" for "grass border" (not run).
+- **Make props in their own sheet.** Drawn inside a 16 px tile cell, a tree comes out 14 px tall, smaller than the 32 px character.
+  - **How:** a separate 1K sheet with a 2×2 grid, where each cell is said to be 48×48 px (3×3 tiles). Pass the tileset sheet for style and the character for scale, and give each prop's size in pixels next to the character's 32 px.
+  - **Result:** a round tree 38×44, a pine 30×44, a bush 26×19 and a boulder 26×20 art px.
+  - **Cutting:** `tiles props.png --out props/ --period 10.67`, where the period is 1024 px ÷ 96 art px. Each prop keeps its own size. Without `--period`, `tiles` refuses rather than squashing props into squares.
+  - **In the game:** stand each prop on its cell's bottom centre and block only its trunk cell.
 
 ### Isometric
 

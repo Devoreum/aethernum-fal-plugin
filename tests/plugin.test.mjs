@@ -4,7 +4,7 @@
 //   - the whole fal protocol (submit / status / result / cancel / upload / multipart / downloads)
 //     against a local fake fal that checks every request the way fal's official client sends it
 //   - the generated files match the catalog (every endpoint has a schema + a SKILL.md section with fal's price)
-//   - game-sprites' sheet cleaner and parts tool on synthetic art (when Python with Pillow + NumPy is there)
+//   - game-sprites' sheet cleaner, parts, tiles and stepguide on synthetic art (when Python with Pillow + NumPy is there)
 //
 // Run: node --test tests/
 import { test, after } from "node:test";
@@ -204,6 +204,16 @@ for y in range(20):
         if abs(x + 0.5 - 19) / 19 + abs(y + 0.5 - 10) / 10 <= 1: iso[5 + y, 5 + x] = (80, 150, 60, 255)
 iso[4:36, 60:92] = (150, 100, 50, 255)
 Image.fromarray(big(iso), "RGBA").save(d + "/iso.png")
+# fills: a flat texture and the same texture with a darker 2 px rim (cut from a chunk lit as one object)
+f = np.zeros((16, 32, 4), np.uint8)
+for x0 in (0, 16):
+    f[:, x0:x0 + 16] = (90, 60, 40, 255); f[1::4, x0 + 1:x0 + 16:4] = (110, 75, 50, 255)
+f[0:2, 16:32] = f[14:16, 16:32] = f[:, 16:18] = f[:, 30:32] = (60, 40, 25, 255)
+Image.fromarray(big(f), "RGBA").save(d + "/fills.png")
+# props only: a tall tree (10x20 art px) and a small rock (6x4) on an empty sheet
+pr = np.zeros((24, 30, 4), np.uint8)
+pr[2:22, 2:12] = (60, 130, 60, 255); pr[18:22, 20:26] = (120, 120, 130, 255)
+Image.fromarray(big(pr), "RGBA").save(d + "/props.png")
 `;
   const dir = path.join(TMP, "tiles-in");
   fs.mkdirSync(dir, { recursive: true });
@@ -236,6 +246,67 @@ Image.fromarray(big(iso), "RGBA").save(d + "/iso.png")
   assert.equal(it[1].w, 32);
   const px = spawnSync(PY, ["-I", "-c", "import sys, numpy as np; from PIL import Image; a = np.array(Image.open(sys.argv[1]).convert('RGBA')); print(int(a[0,0,3]), int(a[0,31,3]), int(a[15,0,3]), int(a[8,16,3]), int(a[8,1,3]), int(a[0,16,3]))", path.join(TMP, "tiles-iso", it[0].file)], { encoding: "utf8" });
   assert.equal(px.stdout.trim(), "0 0 0 255 255 255", `diamond corners empty, centre and tips filled: ${px.stdout.trim()}`);
+
+  // rim: the flat fill passes, the one with a darker rim is listed in grid_when_repeated
+  const fl = run([path.join(dir, "fills.png"), "--out", path.join(TMP, "tiles-fills"), "--grid", "2x1", "--tile", "16"]);
+  assert.deepEqual(fl.repeats, { r0c0: "both", r0c1: "both" });
+  assert.ok(Math.abs(fl.rim.r0c0) < 3, `flat fill rim ${fl.rim.r0c0}`);
+  assert.ok(fl.rim.r0c1 < -6, `rimmed fill rim ${fl.rim.r0c1}`);
+  assert.deepEqual(fl.grid_when_repeated, ["r0c1"]);
+
+  // --period: props keep their own size (10x20 and 6x4 art px); without it, unsplit pieces are refused
+  run([path.join(dir, "props.png"), "--out", path.join(TMP, "tiles-props"), "--period", "10"]);
+  assert.deepEqual(tilesOf(path.join(TMP, "tiles-props")).map((t) => [t.w, t.h]), [[10, 20], [6, 4]]);
+  const noPeriod = spawnSync(PY, ["-I", SPRITE, "tiles", path.join(dir, "props.png"), "--out", path.join(TMP, "tiles-props2"), "--tile", "16"], { encoding: "utf8" });
+  assert.notEqual(noPeriod.status, 0, "unsplit pieces without --period fail instead of being squashed to N x N");
+});
+
+test("game-sprites: stepguide lifts alternate feet in the chosen rows and keeps the others", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  // 2x2 sheet at 10 px per art pixel: row "front" and row "side", each sprite a body with two separate feet
+  const make = `
+import sys, numpy as np
+from PIL import Image
+P = 10
+sheet = np.zeros((400, 400, 4), np.uint8)
+for r in range(2):
+    for c in range(2):
+        a = np.zeros((18, 10, 4), np.uint8)
+        a[0:13, 1:9] = (230, 120, 40, 255)
+        a[13:18, 1:4] = (60, 140, 60, 255); a[13:18, 6:9] = (60, 140, 60, 255)
+        big = np.kron(a, np.ones((P, P, 1), np.uint8))
+        sheet[r * 200 + 10:r * 200 + 190, c * 200 + 50:c * 200 + 150] = big
+Image.fromarray(sheet, "RGBA").save(sys.argv[1])
+`;
+  const sheet = path.join(TMP, "walk-sheet.png");
+  const mk = spawnSync(PY, ["-I", "-c", make, sheet], { encoding: "utf8" });
+  assert.equal(mk.status, 0, mk.stderr);
+  const clean = path.join(TMP, "walk-clean");
+  const c = spawnSync(PY, ["-I", SPRITE, "clean", sheet, "--cols", "2", "--rows", "2", "--out", clean, "--anims", "front,side", "--pixel", "10", "--colours", "8"], { encoding: "utf8" });
+  assert.equal(c.status, 0, c.stderr);
+  const guide = path.join(TMP, "guide.png");
+  const g = spawnSync(PY, ["-I", SPRITE, "stepguide", clean, "--sheet", sheet, "--rows", "front", "--out", guide, "--lift", "3"], { encoding: "utf8" });
+  assert.equal(g.status, 0, g.stderr);
+  assert.deepEqual(JSON.parse(g.stdout).kept, ["side"]);
+  // feet: lowest opaque row in the left and right halves of each guide cell in row 0; the "side" row is unchanged
+  const probe = `
+import sys, numpy as np
+from PIL import Image
+g = np.array(Image.open(sys.argv[1]).convert("RGBA")); s = np.array(Image.open(sys.argv[2]).convert("RGBA"))
+out = []
+for c in range(2):
+    cell = g[0:200, c * 200:(c + 1) * 200, 3] > 0
+    xs = np.nonzero(cell.any(0))[0]; mid = (xs.min() + xs.max()) / 2
+    L = np.nonzero(cell[:, :int(mid)].any(1))[0].max(); R = np.nonzero(cell[:, int(mid) + 1:].any(1))[0].max()
+    out.append(int(L - R))
+print(out[0], out[1], int((g[200:400] != s[200:400]).any()))
+`;
+  const pr = spawnSync(PY, ["-I", "-c", probe, guide, sheet], { encoding: "utf8" });
+  const [f1, f2, sideChanged] = pr.stdout.trim().split(" ").map(Number);
+  assert.ok(f1 < 0, `frame 1: left foot lifted (left bottom above right): ${f1}`);
+  assert.equal(f2, 0, "frame 2: both feet planted");
+  assert.equal(sideChanged, 0, "the side row is copied unchanged");
+  const bad = spawnSync(PY, ["-I", SPRITE, "stepguide", clean, "--sheet", sheet, "--rows", "back", "--out", guide], { encoding: "utf8" });
+  assert.notEqual(bad.status, 0, "unknown animation rejected");
 });
 
 test("every skill's example input passes its endpoint's schema", () => {

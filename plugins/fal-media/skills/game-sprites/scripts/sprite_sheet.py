@@ -5,7 +5,8 @@ and a cleaner that turns the sheet it returns into game-ready frames.
   sprite_sheet.py grid  --cols C --rows R --cell WxH OUT.png
   sprite_sheet.py clean SHEET.png --cols C --rows R --out DIR [options]
   sprite_sheet.py parts NAME=LAYER.png ... --body NAME --out DIR [--pixel auto|N|off] [--ref CHAR.png]
-  sprite_sheet.py tiles SHEET.png --out DIR [--grid CxR | --split K=CxR ... | --iso] [--tile N|auto]
+  sprite_sheet.py tiles SHEET.png --out DIR [--grid CxR | --split K=CxR ... | --iso] [--tile N|auto] [--period P]
+  sprite_sheet.py stepguide CLEAN_DIR --sheet SHEET.png --rows down,up --out GUIDE.png
 
 grid: thin grey lines on white, C x R cells of W x H px. Pick cells so the whole grid has one
 of Nano Banana 3's aspect ratios (3x2 of 512x512 = 3:2, 4x2 of 480x540 = 16:9, 2x2 = 1:1,
@@ -49,14 +50,26 @@ the sheet's pixel grid). Three ways to cut:
   (default)       each separate piece is one object, numbered in reading order (report.json
                   lists them with their boxes); --split K=CxR cuts object K's box into C x R
                   tiles (platformer sheets: the model paints the ground as one chunk, e.g. 3x3,
-                  so its tiles join exactly).
+                  so its tiles join exactly). Pieces you don't split (props, a floating block) keep their
+                  own shape at the sheet's art-pixel size: from the split tiles, or --period P
+                  (screen px per art pixel, e.g. 1024 px / 64 art px = 16) for a props-only sheet.
   --iso           each piece is one isometric item: scaled to N art px wide; flat floor tiles
                   (about 2:1) are snapped to an exact N x N/2 diamond.
 Writes tiles/NN.png, tileset.png (8 tiles per row, bottom-aligned), tiles.json (each tile's
-source box, size and place in tileset.png), repeats.png (every solid tile laid 3 x 3, to see
-patterns the edge check can't) and report.json: for every solid tile, how well it repeats next
-to a copy of itself across (x) and down (y). A fill tile should repeat both ways; an edge tile
-(grass along the top) only across.
+source box, size and place in tileset.png), repeats.png (every solid tile laid 3 x 3) and
+report.json: for every solid tile, how well it repeats next to a copy of itself across (x) and
+down (y) (a fill should repeat both ways, an edge tile only along its edge), and its rim: how
+much darker or lighter its outer 2 px are than its inside. grid_when_repeated lists fills with
+a rim over 6: cut from a chunk the model lit as one object, they show a grid when tiled.
+
+stepguide: a pose guide for front and back walks. Nano Banana 3 draws a character walking toward
+or away from the camera as 4 near-identical standing poses, whatever the prompt says. This takes a
+cleaned walk (CLEAN_DIR from clean --anims) and the sheet it came from, and replaces the named
+rows with rough frames made from that row's first frame: one foot lifted (frame 1), both planted
+and the body 1 px higher (2), the other foot lifted (3), planted again (4). Feet are found by shape
+(the lowest part of the sprite, split left/right). Other rows are copied from SHEET as they are.
+Pass GUIDE.png to google/nano-banana-3/edit with the character and ask it to redraw the guide
+cleanly, keeping every pose (see the skill); then clean the result as usual.
 
 Needs Python 3 with Pillow and NumPy (pip install pillow numpy).
 """
@@ -65,12 +78,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-ALPHA_MIN = 16  # Nano Banana 3 leaves alpha 1-15 specks in "empty" areas: treat as empty
+ALPHA_MIN = 16
+RIM_LIMIT = 6.0  # |rim - inside| brightness above this shows as a grid when a fill tile repeats  # Nano Banana 3 leaves alpha 1-15 specks in "empty" areas: treat as empty
 
 
-def load_rgba(path):
+def load_rgba(path, key_background=True):
+    """RGBA array with near-empty pixels cleared. A sheet with no transparency has its flat background
+    keyed out, unless key_background is False (grid tilesets, whose tiles fill their cells edge to edge)."""
     im = np.array(Image.open(path).convert("RGBA"))
-    if (im[..., 3] < 250).mean() < 0.01:  # no real transparency: key out the flat background,
+    if key_background and (im[..., 3] < 250).mean() < 0.01:  # no real transparency: key out the flat background,
         border = np.concatenate([im[0], im[-1], im[:, 0], im[:, -1]])[:, :3].astype(int)  # but only
         bg = np.median(border, 0)                    # where it connects to the edge, so white parts
         near = np.abs(im[..., :3].astype(int) - bg).sum(-1) <= 40   # inside a sprite stay
@@ -511,16 +527,30 @@ def seam_score(t):
     return {"x": round(float(np.abs(a[:, 0] - a[:, -1]).sum(-1).mean() / inner_x), 2), "y": round(float(np.abs(a[0] - a[-1]).sum(-1).mean() / inner_y), 2)}
 
 
+def rim(t):
+    """Brightness of a solid tile's outer rim (1/8 of its size, 2 px on a 16 px tile) minus its inside, 0-255.
+    A tile cut from a chunk the model lit as one object (a lighter middle) has a darker rim; laid next to
+    copies of itself that shows as a checkerboard even when the edges match. Flat fills score about 0."""
+    if (t[..., 3] < 255).any():
+        return None
+    lum = t[..., :3].astype(float) @ np.array([0.299, 0.587, 0.114])
+    h, w = lum.shape
+    ry, rx = max(1, round(h / 8)), max(1, round(w / 8))
+    inside = np.zeros_like(lum, bool)
+    inside[ry : h - ry, rx : w - rx] = True
+    return round(float(lum[~inside].mean() - lum[inside].mean()), 1)
+
+
 def tiles(a):
     out = Path(a.out)
     (out / "tiles").mkdir(parents=True, exist_ok=True)
     for old in (out / "tiles").glob("*.png"):
         old.unlink()
-    im = load_rgba(a.sheet)
+    im = load_rgba(a.sheet, key_background=not a.grid)
     H, W = im.shape[:2]
     report = {"sheet": a.sheet, "size": [W, H]}
-    period = None
-    if a.tile == "auto":
+    period = a.period
+    if a.tile == "auto" and period is None:
         m = im[..., 3] >= 128
         period, _, r = period_and_phase(edges(im[..., :3], m, 0), 3.0, 64.0)
         if period is None:
@@ -610,7 +640,7 @@ def tiles(a):
         else:
             # split pieces become N x N tiles; whole pieces (props, odd shapes) keep their own shape at
             # the split tiles' pixel size, so a small floating block isn't stretched to a full tile
-            if period is None and splits:
+            if period is None and splits:  # no --period: the split tiles set the art-pixel size
                 n0 = int(a.tile)
                 period = float(np.median([(boxes[kk][2] - boxes[kk][0]) / cs / n0 for kk, (cs, rs) in splits.items()]))
             for i, (x0, y0, x1, y1) in enumerate(boxes):
@@ -626,7 +656,7 @@ def tiles(a):
                     if period:
                         nx, ny = max(1, int(round(w / period))), max(1, int(round(h / period)))
                     else:
-                        nx = ny = int(a.tile)
+                        raise SystemExit("tiles: pieces that aren't split need the art-pixel size: pass --period P (screen px per art pixel), or --tile auto")
                     made.append((f"o{i}", sample_grid(im, x0, y0, w / nx, h / ny, nx, ny), [x0, y0, w, h]))
             report["mode"] = {"objects": True, "splits": {str(kk): list(v) for kk, v in splits.items()}, "art_px_period": round(period, 2) if period else None}
     if a.colours:
@@ -639,7 +669,7 @@ def tiles(a):
     rh = max(t.shape[0] for _, t, _ in made)
     rows_n = (len(made) + per_row - 1) // per_row
     sheet = np.zeros((rows_n * rh, per_row * cw, 4), np.uint8)
-    entries, seams = [], {}
+    entries, seams, lit = [], {}, {}
     for i, (nm, t, b) in enumerate(made):
         x, y = (i % per_row) * cw, (i // per_row) * rh + (rh - t.shape[0])
         sheet[y : y + t.shape[0], x : x + t.shape[1]] = t
@@ -647,6 +677,7 @@ def tiles(a):
         sc = seam_score(t)
         if sc is not None:
             seams[nm] = sc
+            lit[nm] = rim(t)
         entries.append({"i": i, "name": nm, "file": f"tiles/{i:02d}_{nm}.png", "x": x, "y": y, "w": int(t.shape[1]), "h": int(t.shape[0]), "source": b, "seam": sc})
     Image.fromarray(sheet, "RGBA").save(out / "tileset.png")
     S = max(1, round(512 / max(sheet.shape[1], 1)))
@@ -667,14 +698,86 @@ def tiles(a):
             rep_[y : y + 3 * th, x : x + 3 * tw] = np.tile(t, (3, 3, 1))
         RS = max(1, round(768 / rep_.shape[1]))
         Image.fromarray(rep_, "RGBA").resize((rep_.shape[1] * RS, rep_.shape[0] * RS), Image.NEAREST).save(out / "repeats.png")
-    report.update({"tiles": len(made), "seams": seams,
+    report.update({"tiles": len(made), "seams": seams, "rim": lit,
                    "repeats": {k: ("both" if v["x"] <= 1.5 and v["y"] <= 1.5 else "x" if v["x"] <= 1.5 else "y" if v["y"] <= 1.5 else "no") for k, v in seams.items()}})
+    # fills (tiles that repeat both ways) whose rim differs from their inside show a grid when laid in an area
+    report["grid_when_repeated"] = [k for k, r in report["repeats"].items() if r == "both" and abs(lit[k]) > RIM_LIMIT]
     (out / "report.json").write_text(json.dumps(report, indent=2))
     print(json.dumps({k: report[k] for k in report if k not in ("objects",)} | {"objects": len(report.get("objects", []))}))
 
 
+def lift_foot(im, side, dy):
+    """Raise one foot (the lowest part of the sprite on one side) by dy px: a front or back step."""
+    h, w = im.shape[:2]
+    op = im[..., 3] > 0
+    ys, xs = np.nonzero(op)
+    bottom = ys.max()
+    feet_h = max(2, round(0.14 * (bottom - ys.min() + 1)))
+    low = op.copy()
+    low[: bottom - feet_h + 1] = False
+    fx = np.unique(np.nonzero(low)[1])
+    gaps = np.diff(fx)
+    cut = fx[gaps.argmax()] + 0.5 if len(gaps) and gaps.max() > 1 else float(xs.mean())
+    cols = np.arange(w) <= cut if side == "L" else np.arange(w) > cut
+    region = np.zeros((h, w), bool)
+    region[bottom - feet_h :, :] = True
+    region &= cols[None, :] & op
+    out = im.copy()
+    out[region] = 0
+    ry, rx = np.nonzero(region)
+    keep = ry - dy >= 0
+    out[ry[keep] - dy, rx[keep]] = im[ry[keep], rx[keep]]
+    return out
+
+
+def stepguide(a):
+    atlas = json.loads((Path(a.clean) / "atlas.json").read_text())
+    strip = np.array(Image.open(Path(a.clean) / "strip.png").convert("RGBA"))
+    anims = atlas["meta"].get("animations")
+    if not anims:
+        raise SystemExit("stepguide: the atlas has no animations: clean the sheet with --anims first")
+    names = list(anims)
+    want = [n.strip() for n in a.rows.split(",") if n.strip()]
+    bad = [n for n in want if n not in anims]
+    if bad:
+        raise SystemExit(f"stepguide: {bad} not in the atlas animations {names}")
+    cols = max(len(v) for v in anims.values())
+    sheet = Image.open(a.sheet).convert("RGBA")
+    W, H = sheet.size
+    cw, ch = W / cols, H / len(names)
+    frames = {f["filename"]: f["frame"] for f in atlas["frames"]}
+    guide = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    for r, n in enumerate(names):
+        if n not in want:  # keep this row exactly as generated
+            box = (0, round(r * ch), W, round((r + 1) * ch))
+            guide.paste(sheet.crop(box), box[:2])
+            continue
+        f = frames[anims[n][0]]
+        base = strip[f["y"] : f["y"] + f["h"], f["x"] : f["x"] + f["w"]]
+        op = np.nonzero(base[..., 3] > 0)[0]
+        dy = a.lift or max(1, round((op.max() - op.min() + 1) / 11))
+        up = np.zeros_like(base)
+        up[:-1] = base[1:]
+        poses = [lift_foot(base, "L", dy), up, lift_foot(base, "R", dy), up]
+        # scale to the size the row's frames had on the sheet (median sprite height in its cells)
+        hs = []
+        for c in range(cols):
+            cell = np.array(sheet.crop((round(c * cw), round(r * ch), round((c + 1) * cw), round((r + 1) * ch))))[..., 3] > 16
+            yy = np.nonzero(cell.any(1))[0]
+            if len(yy):
+                hs.append(yy.max() - yy.min() + 1)
+        k = max(1, round(float(np.median(hs)) / (op.max() - op.min() + 1))) if hs else 8
+        for c, pose in enumerate(poses[:cols]):
+            big = Image.fromarray(pose, "RGBA").resize((pose.shape[1] * k, pose.shape[0] * k), Image.NEAREST)
+            x = round(c * cw + (cw - big.width) / 2)
+            y = round((r + 1) * ch - 0.06 * ch - big.height)
+            guide.alpha_composite(big, (x, max(0, y)))
+    guide.save(a.out)
+    print(json.dumps({"guide": a.out, "size": [W, H], "rows": want, "kept": [n for n in names if n not in want]}))
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Sprite sheets for games: grid picture, sheet cleaner, layer parts, tilesets.")
+    ap = argparse.ArgumentParser(description="Sprite sheets for games: grid picture, sheet cleaner, layer parts, tilesets, step guides.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("grid", help="make an alignment grid picture")
     g.add_argument("out")
@@ -707,10 +810,19 @@ def main():
     tl.add_argument("--tile", default="auto", help="art pixels per tile side (e.g. 16), or auto")
     tl.add_argument("--grid", help="CxR: cut along the sheet's grid cells")
     tl.add_argument("--split", action="append", help="K=CxR: cut object K into C x R tiles (repeatable)")
+    tl.add_argument("--period", type=float, help="screen px per art pixel; whole pieces keep their own size at it (props)")
     tl.add_argument("--iso", action="store_true", help="isometric items: N px wide, flat tiles snapped to an N x N/2 diamond")
     tl.add_argument("--ref", help="take the palette from this picture (not a character: it lacks the tiles' colours)")
     tl.add_argument("--colours", type=int, default=64)
+    sg = sub.add_parser("stepguide", help="a pose guide for front/back walk rows that barely move")
+    sg.add_argument("clean", help="output folder of clean --anims")
+    sg.add_argument("--sheet", required=True, help="the sheet that folder was cleaned from")
+    sg.add_argument("--rows", required=True, help="animations to rebuild, e.g. down,up")
+    sg.add_argument("--out", required=True)
+    sg.add_argument("--lift", type=int, help="px to raise a foot (default: sprite height / 11)")
     a = ap.parse_args()
+    if a.cmd == "stepguide":
+        return stepguide(a)
     if a.cmd == "tiles":
         return tiles(a)
     if a.cmd == "grid":
