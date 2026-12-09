@@ -1,0 +1,270 @@
+{
+  "endpoint_id": "google/nano-banana-3/layer-decomposition",
+  "server": "https://queue.fal.run",
+  "submit_path": "/google/nano-banana-3/layer-decomposition",
+  "input": {
+    "properties": {
+      "image_url": {
+        "description": "Input image URL to decompose into 3 to 6 full-canvas registered PNG layers.",
+        "title": "Image URL",
+        "type": "string"
+      },
+      "layers": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 3,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Optional ordered layer descriptions (3 to 6 items), starting with Layer 0 (the clean inpainted background) followed by each transparent foreground layer. Overrides `num_layers` when provided.",
+        "title": "Layers"
+      },
+      "num_layers": {
+        "default": 4,
+        "description": "Number of layers to decompose the image into (3 to 6) when `layers` descriptions are not explicitly specified.",
+        "maximum": 6,
+        "minimum": 3,
+        "title": "Num Layers",
+        "type": "integer"
+      },
+      "prompt": {
+        "default": "",
+        "description": "Optional extra decomposition instructions (e.g. omitting text from foreground layers).",
+        "maxLength": 50000,
+        "title": "Prompt",
+        "type": "string"
+      },
+      "aspect_ratio": {
+        "anyOf": [
+          {
+            "enum": [
+              "auto",
+              "21:9",
+              "16:9",
+              "3:2",
+              "4:3",
+              "5:4",
+              "1:1",
+              "4:5",
+              "3:4",
+              "2:3",
+              "9:16",
+              "4:1",
+              "1:4",
+              "8:1",
+              "1:8"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": "auto",
+        "description": "Output aspect ratio. Match the source image's aspect ratio to prevent spatial drift.",
+        "title": "Aspect Ratio"
+      },
+      "resolution": {
+        "default": "2K",
+        "description": "The resolution of the image to generate. Tiers are by pixel area, so 8K at 16:9 is 10880x6120. An 8K image in the default `png` output format is about 100 MB; `jpeg` is roughly half that and returns sooner. Google notes that 4K and 8K at the `high` thinking level can take several minutes.",
+        "enum": [
+          "1K",
+          "2K",
+          "4K",
+          "8K"
+        ],
+        "title": "Resolution",
+        "type": "string"
+      },
+      "thinking_level": {
+        "anyOf": [
+          {
+            "enum": [
+              "minimal",
+              "medium",
+              "high"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": "high",
+        "description": "Reasoning depth. `high` is recommended for tight spatial registration across layers.",
+        "title": "Thinking Level"
+      },
+      "seed": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Optional random seed for reproducibility.",
+        "title": "Seed"
+      },
+      "sync_mode": {
+        "default": false,
+        "description": "If `True`, return data URIs directly instead of uploading to CDN.",
+        "title": "Sync Mode",
+        "type": "boolean"
+      },
+      "safety_tolerance": {
+        "default": "4",
+        "description": "The safety tolerance level for the request.",
+        "enum": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "title": "Safety Tolerance",
+        "type": "string"
+      }
+    },
+    "required": [
+      "image_url"
+    ],
+    "title": "NanoBanana3LayerDecompositionInput",
+    "type": "object",
+    "x-fal-order-properties": [
+      "image_url",
+      "layers",
+      "num_layers",
+      "prompt",
+      "aspect_ratio",
+      "resolution",
+      "thinking_level",
+      "seed",
+      "sync_mode",
+      "safety_tolerance"
+    ]
+  },
+  "output": {
+    "properties": {
+      "layers": {
+        "description": "Full-canvas registered PNG layers in z-order (index 0 = inpainted background; 1..N = transparent RGBA foreground layers).",
+        "items": {
+          "properties": {
+            "url": {
+              "description": "The URL where the file can be downloaded from.",
+              "title": "Url",
+              "type": "string"
+            },
+            "content_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The mime type of the file.",
+              "examples": [
+                "image/png"
+              ],
+              "title": "Content Type"
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name of the file. It will be auto-generated if not provided.",
+              "examples": [
+                "z9RV14K95DvU.png"
+              ],
+              "title": "File Name"
+            },
+            "file_size": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The size of the file in bytes.",
+              "examples": [
+                4404019
+              ],
+              "title": "File Size"
+            },
+            "width": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The width of the image",
+              "title": "Width"
+            },
+            "height": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The height of the image",
+              "title": "Height"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "title": "ImageFile",
+          "type": "object",
+          "x-fal-order-properties": [
+            "url",
+            "content_type",
+            "file_name",
+            "file_size",
+            "width",
+            "height"
+          ]
+        },
+        "title": "Layers",
+        "type": "array"
+      },
+      "description": {
+        "default": "",
+        "description": "Optional text description returned by the model.",
+        "title": "Description",
+        "type": "string"
+      }
+    },
+    "required": [
+      "layers"
+    ],
+    "title": "NanoBanana3LayerDecompositionOutput",
+    "type": "object",
+    "x-fal-order-properties": [
+      "layers",
+      "description"
+    ]
+  }
+}

@@ -1,0 +1,2900 @@
+{
+  "endpoint_id": "meshy/v7.5/text-to-3d",
+  "server": "https://queue.fal.run",
+  "submit_path": "/meshy/v7.5/text-to-3d",
+  "input": {
+    "description": "Input for Meshy-7.5 Text to 3D generation (Meshy v2 one-call API).",
+    "properties": {
+      "prompt": {
+        "description": "Describe what kind of object the 3D model is. Maximum 800 characters.",
+        "examples": [
+          "A rustic, antique wooden treasure chest with a curved, domed lid, constructed from weathered, dark brown planks exhibiting prominent wood grain and subtle distress. It's heavily reinforced with broad, dark grey, oxidized metal bands secured by numerous circular rivets. Ornate, dark iron decorative elements featuring swirling foliate patterns and dragon motifs adorn the corners and lid. A prominent, circular, intricately carved metal lock plate with a central keyhole dominates the front, flanked by two large, dark metallic pull rings."
+        ],
+        "maxLength": 800,
+        "title": "Prompt",
+        "type": "string"
+      },
+      "mode": {
+        "default": "full",
+        "description": "Generation mode. 'preview' returns untextured geometry only; 'full' generates and textures the model in a single Meshy v2 call.",
+        "enum": [
+          "preview",
+          "full"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
+      "topology": {
+        "default": "triangle",
+        "description": "Specify the topology of the generated model when should_remesh is true. Quad for smooth surfaces, Triangle for detailed geometry.",
+        "enum": [
+          "quad",
+          "triangle"
+        ],
+        "title": "Topology",
+        "type": "string"
+      },
+      "target_polycount": {
+        "default": 30000,
+        "description": "Target number of polygons when should_remesh is true and decimation_mode is unset.",
+        "maximum": 300000,
+        "minimum": 100,
+        "title": "Target Polycount",
+        "type": "integer"
+      },
+      "enable_pbr": {
+        "default": false,
+        "description": "Generate PBR Maps (metallic, roughness, normal) in addition to base color (only used in 'full' mode).",
+        "title": "Enable Pbr",
+        "type": "boolean"
+      },
+      "pose_mode": {
+        "default": "",
+        "description": "Pose mode for the generated model. 'a-pose' generates an A-pose, 't-pose' generates a T-pose, empty string for no specific pose.",
+        "enum": [
+          "a-pose",
+          "t-pose",
+          ""
+        ],
+        "title": "Pose Mode",
+        "type": "string"
+      },
+      "enable_prompt_expansion": {
+        "default": false,
+        "description": "Whether to enable prompt expansion. This will use a large language model to expand the prompt with additional details while maintaining the original meaning.",
+        "title": "Enable Prompt Expansion",
+        "type": "boolean"
+      },
+      "texture_prompt": {
+        "anyOf": [
+          {
+            "maxLength": 800,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Additional text prompt to guide the texturing process (only used in 'full' mode). Maximum 800 characters. Cannot be combined with texture_image_url.",
+        "title": "Texture Prompt"
+      },
+      "texture_image_url": {
+        "anyOf": [
+          {
+            "_fal_ui_field": "image",
+            "type": "string",
+            "ui": {
+              "field": "image"
+            }
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "2D image to guide the texturing process (only used in 'full' mode). Cannot be combined with texture_prompt.",
+        "max_file_size": 20971520,
+        "max_pixels": 178956970,
+        "title": "Texture Image Url"
+      },
+      "texture_model": {
+        "anyOf": [
+          {
+            "enum": [
+              "meshy-7",
+              "meshy-n1",
+              "meshy-6-lite"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Model that textures the generated mesh in 'full' mode. Leave unset to use meshy-7. Ignored in 'preview' mode. meshy-n1 makes a 2K base color texture from a reference image only (rejecting texture_prompt, enable_pbr, 4k/8k texture_resolution, and quad topology with remeshing); Meshy 7.5 stores a reference image from the prompt when texture_image_url is omitted. meshy-6-lite supports 2k textures only.",
+        "title": "Texture Model"
+      },
+      "enable_rigging": {
+        "default": false,
+        "description": "Automatically rig the generated model as a humanoid character (only used in 'full' mode). Includes basic walking and running animations.",
+        "title": "Enable Rigging",
+        "type": "boolean"
+      },
+      "rigging_height_meters": {
+        "default": 1.7,
+        "description": "Approximate height of the character in meters. Only used when enable_rigging is true.",
+        "exclusiveMinimum": 0,
+        "title": "Rigging Height Meters",
+        "type": "number"
+      },
+      "skeleton_template": {
+        "anyOf": [
+          {
+            "enum": [
+              "mixamo",
+              "ue5_mannequin",
+              "unity_humanoid",
+              "maya_human_ik",
+              "blender_rigify_basic_human",
+              "max_biped",
+              "cc5_hd_neutral_base",
+              "daz_genesis9",
+              "meshyrig"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Skeleton template for the rig. Animations made from the rig use the same skeleton. Leave unset for Meshy's default skeleton (meshyrig). Some models can only be rigged on meshyrig without fingers; those requests fail with a 422. Only used when enable_rigging is true.",
+        "title": "Skeleton Template"
+      },
+      "include_fingers": {
+        "default": false,
+        "description": "Rig the character's fingers. Works with any skeleton template. Only used when enable_rigging is true.",
+        "title": "Include Fingers",
+        "type": "boolean"
+      },
+      "enable_animation": {
+        "default": false,
+        "description": "Apply an animation preset to the rigged model. Requires enable_rigging to be true.",
+        "title": "Enable Animation",
+        "type": "boolean"
+      },
+      "animation_action_id": {
+        "default": 92,
+        "description": "Animation preset ID from Meshy's library. Only used when enable_animation is true; in that case it must be in [0, 696] (``0`` is the \"Idle\" preset) and is otherwise rejected with a 422. See https://docs.meshy.ai/en/api/animation-library for available action IDs.",
+        "examples": [
+          92
+        ],
+        "title": "Animation Action Id",
+        "type": "integer"
+      },
+      "enable_safety_checker": {
+        "default": true,
+        "description": "If set to true, input data will be checked for safety before processing.",
+        "title": "Enable Safety Checker",
+        "type": "boolean"
+      },
+      "add_low_poly": {
+        "default": false,
+        "description": "Also generate a low-poly model with UVs and a normal map, but no color textures. Adds cost; not billed if Meshy cannot produce it.",
+        "title": "Add Low Poly",
+        "type": "boolean"
+      },
+      "low_poly_detail": {
+        "anyOf": [
+          {
+            "enum": [
+              "high",
+              "low"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Low-poly detail. 'low' (Meshy's default) keeps fewer faces; 'high' stays closer to the original. Requires add_low_poly.",
+        "title": "Low Poly Detail"
+      },
+      "low_poly_target_formats": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "glb",
+                "fbx",
+                "usdz"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Low-poly file formats. GLB is always included; FBX and USDZ can delay completion by a minute or more. Requires add_low_poly.",
+        "title": "Low Poly Target Formats"
+      },
+      "geometry_resolution": {
+        "anyOf": [
+          {
+            "enum": [
+              "standard",
+              "2k",
+              "4k"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Geometry resolution: 'standard', '2k' (Ultra 2048^3), or '4k' (Ultra 4096^3). Both '2k' and '4k' add 0.25 units (+5 Meshy credits).",
+        "title": "Geometry Resolution"
+      },
+      "should_remesh": {
+        "default": false,
+        "description": "Whether to enable the remesh phase. Defaults to false on Meshy 7.5 to preserve full high-poly mesh detail.",
+        "title": "Should Remesh",
+        "type": "boolean"
+      },
+      "texture_resolution": {
+        "default": "2k",
+        "description": "Base color texture resolution: '2k' (2048x2048), '4k' (4096x4096), or '8k' (8192x8192). '4k' and '8k' require the Meshy 7 texture model (default on v7.5); '8k' adds 0.25 units (+5 Meshy credits). Ignored when untextured.",
+        "enum": [
+          "2k",
+          "4k",
+          "8k"
+        ],
+        "title": "Texture Resolution",
+        "type": "string"
+      },
+      "target_formats": {
+        "anyOf": [
+          {
+            "items": {
+              "enum": [
+                "glb",
+                "obj",
+                "fbx",
+                "stl",
+                "usdz",
+                "3mf"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "3D file formats to generate for the main model. Omit to generate every default format (glb, obj, fbx, stl, usdz). '3mf' is generated only when listed.",
+        "title": "Target Formats"
+      },
+      "decimation_mode": {
+        "anyOf": [
+          {
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Adaptive face count level when should_remesh is true: 1 (ultra), 2 (high), 3 (medium), or 4 (low). Overrides target_polycount when set.",
+        "title": "Decimation Mode"
+      },
+      "auto_size": {
+        "default": false,
+        "description": "Estimate the object's real-world height with AI vision and resize the main model to it. Does not affect the low-poly model.",
+        "title": "Auto Size",
+        "type": "boolean"
+      },
+      "origin_at": {
+        "anyOf": [
+          {
+            "enum": [
+              "bottom",
+              "center"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Where to place the model's origin when auto_size is true: 'bottom' or 'center'. Requires auto_size to be true.",
+        "title": "Origin At"
+      },
+      "alpha_thumbnail": {
+        "default": false,
+        "description": "Also render a preview image with a transparent background (RGBA), returned in alpha_thumbnail.",
+        "title": "Alpha Thumbnail",
+        "type": "boolean"
+      },
+      "thumbnail_resolution": {
+        "default": 512,
+        "description": "Width and height in pixels of generated preview images (512 or 1024).",
+        "enum": [
+          512,
+          1024
+        ],
+        "title": "Thumbnail Resolution",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "prompt"
+    ],
+    "title": "TextTo3DV75Input",
+    "type": "object",
+    "x-fal-order-properties": [
+      "prompt",
+      "mode",
+      "topology",
+      "target_polycount",
+      "enable_pbr",
+      "pose_mode",
+      "enable_prompt_expansion",
+      "texture_prompt",
+      "texture_image_url",
+      "texture_model",
+      "enable_rigging",
+      "rigging_height_meters",
+      "skeleton_template",
+      "include_fingers",
+      "enable_animation",
+      "animation_action_id",
+      "enable_safety_checker",
+      "add_low_poly",
+      "low_poly_detail",
+      "low_poly_target_formats",
+      "geometry_resolution",
+      "should_remesh",
+      "texture_resolution",
+      "target_formats",
+      "decimation_mode",
+      "auto_size",
+      "origin_at",
+      "alpha_thumbnail",
+      "thumbnail_resolution"
+    ]
+  },
+  "output": {
+    "description": "Output for Meshy-7.5 Text to 3D generation.",
+    "properties": {
+      "animation_glb": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Animated 3D model in GLB format. Only present when enable_animation is true."
+      },
+      "animation_fbx": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Animated 3D model in FBX format. Only present when enable_animation is true."
+      },
+      "model_glb": {
+        "description": "Generated 3D object in GLB format.",
+        "examples": [
+          {
+            "content_type": "model/gltf-binary",
+            "file_name": "model.glb",
+            "file_size": 9314028,
+            "url": "https://v3b.fal.media/files/b/penguin/DId89qXLu6BXu09RFAwAV_model.glb"
+          }
+        ],
+        "properties": {
+          "url": {
+            "description": "The URL where the file can be downloaded from.",
+            "title": "Url",
+            "type": "string"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mime type of the file.",
+            "examples": [
+              "image/png"
+            ],
+            "title": "Content Type"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the file. It will be auto-generated if not provided.",
+            "examples": [
+              "z9RV14K95DvU.png"
+            ],
+            "title": "File Name"
+          },
+          "file_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The size of the file in bytes.",
+            "examples": [
+              4404019
+            ],
+            "title": "File Size"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "File",
+        "type": "object",
+        "x-fal-order-properties": [
+          "url",
+          "content_type",
+          "file_name",
+          "file_size"
+        ]
+      },
+      "thumbnail": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Preview thumbnail of the generated model",
+        "examples": [
+          {
+            "content_type": "image/png",
+            "file_name": "preview.png",
+            "file_size": 173792,
+            "url": "https://v3b.fal.media/files/b/koala/6LJISu4ilkZXcdOETwl_d_preview.png"
+          }
+        ]
+      },
+      "model_urls": {
+        "description": "URLs for different 3D model formats",
+        "properties": {
+          "glb": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GLB format 3D model"
+          },
+          "fbx": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FBX format 3D model"
+          },
+          "obj": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OBJ format 3D model"
+          },
+          "usdz": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "USDZ format 3D model"
+          },
+          "blend": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Blender format 3D model"
+          },
+          "stl": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "STL format 3D model"
+          },
+          "3mf": {
+            "anyOf": [
+              {
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "3MF format 3D model. Present only when target_formats includes '3mf'."
+          }
+        },
+        "title": "ModelUrlsWith3MF",
+        "type": "object",
+        "x-fal-order-properties": [
+          "glb",
+          "fbx",
+          "obj",
+          "usdz",
+          "blend",
+          "stl",
+          "3mf"
+        ]
+      },
+      "texture_urls": {
+        "description": "Array of texture file objects",
+        "examples": [
+          [
+            {
+              "base_color": {
+                "content_type": "image/png",
+                "file_name": "texture_0.png",
+                "file_size": 4254502,
+                "url": "https://v3b.fal.media/files/b/panda/DoPKAuZY0tTjnr6C9ee-Q_texture_0.png"
+              }
+            }
+          ]
+        ],
+        "items": {
+          "description": "Texture files downloaded and uploaded to CDN",
+          "properties": {
+            "base_color": {
+              "description": "Base color texture",
+              "properties": {
+                "url": {
+                  "description": "The URL where the file can be downloaded from.",
+                  "title": "Url",
+                  "type": "string"
+                },
+                "content_type": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The mime type of the file.",
+                  "examples": [
+                    "image/png"
+                  ],
+                  "title": "Content Type"
+                },
+                "file_name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The name of the file. It will be auto-generated if not provided.",
+                  "examples": [
+                    "z9RV14K95DvU.png"
+                  ],
+                  "title": "File Name"
+                },
+                "file_size": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The size of the file in bytes.",
+                  "examples": [
+                    4404019
+                  ],
+                  "title": "File Size"
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "title": "File",
+              "type": "object",
+              "x-fal-order-properties": [
+                "url",
+                "content_type",
+                "file_name",
+                "file_size"
+              ]
+            },
+            "metallic": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "url": {
+                      "description": "The URL where the file can be downloaded from.",
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The mime type of the file.",
+                      "examples": [
+                        "image/png"
+                      ],
+                      "title": "Content Type"
+                    },
+                    "file_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The name of the file. It will be auto-generated if not provided.",
+                      "examples": [
+                        "z9RV14K95DvU.png"
+                      ],
+                      "title": "File Name"
+                    },
+                    "file_size": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The size of the file in bytes.",
+                      "examples": [
+                        4404019
+                      ],
+                      "title": "File Size"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "title": "File",
+                  "type": "object",
+                  "x-fal-order-properties": [
+                    "url",
+                    "content_type",
+                    "file_name",
+                    "file_size"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Metallic texture (PBR)"
+            },
+            "normal": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "url": {
+                      "description": "The URL where the file can be downloaded from.",
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The mime type of the file.",
+                      "examples": [
+                        "image/png"
+                      ],
+                      "title": "Content Type"
+                    },
+                    "file_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The name of the file. It will be auto-generated if not provided.",
+                      "examples": [
+                        "z9RV14K95DvU.png"
+                      ],
+                      "title": "File Name"
+                    },
+                    "file_size": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The size of the file in bytes.",
+                      "examples": [
+                        4404019
+                      ],
+                      "title": "File Size"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "title": "File",
+                  "type": "object",
+                  "x-fal-order-properties": [
+                    "url",
+                    "content_type",
+                    "file_name",
+                    "file_size"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Normal texture (PBR)"
+            },
+            "roughness": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "url": {
+                      "description": "The URL where the file can be downloaded from.",
+                      "title": "Url",
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The mime type of the file.",
+                      "examples": [
+                        "image/png"
+                      ],
+                      "title": "Content Type"
+                    },
+                    "file_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The name of the file. It will be auto-generated if not provided.",
+                      "examples": [
+                        "z9RV14K95DvU.png"
+                      ],
+                      "title": "File Name"
+                    },
+                    "file_size": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The size of the file in bytes.",
+                      "examples": [
+                        4404019
+                      ],
+                      "title": "File Size"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "title": "File",
+                  "type": "object",
+                  "x-fal-order-properties": [
+                    "url",
+                    "content_type",
+                    "file_name",
+                    "file_size"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Roughness texture (PBR)"
+            }
+          },
+          "required": [
+            "base_color"
+          ],
+          "title": "TextureFiles",
+          "type": "object",
+          "x-fal-order-properties": [
+            "base_color",
+            "metallic",
+            "normal",
+            "roughness"
+          ]
+        },
+        "title": "Texture Urls",
+        "type": "array"
+      },
+      "seed": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The seed used for generation",
+        "examples": [
+          4002110719
+        ],
+        "title": "Seed"
+      },
+      "prompt": {
+        "description": "The text prompt used for generation",
+        "examples": [
+          "A rustic, antique wooden treasure chest with a curved, domed lid, constructed from weathered, dark brown planks exhibiting prominent wood grain and subtle distress. It's heavily reinforced with broad, dark grey, oxidized metal bands secured by numerous circular rivets. Ornate, dark iron decorative elements featuring swirling foliate patterns and dragon motifs adorn the corners and lid. A prominent, circular, intricately carved metal lock plate with a central keyhole dominates the front, flanked by two large, dark metallic pull rings."
+        ],
+        "title": "Prompt",
+        "type": "string"
+      },
+      "actual_prompt": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The actual prompt used if prompt expansion was enabled",
+        "title": "Actual Prompt"
+      },
+      "rigged_character_glb": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Rigged character in GLB format. Only present when enable_rigging is true."
+      },
+      "rigged_character_fbx": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Rigged character in FBX format. Only present when enable_rigging is true."
+      },
+      "basic_animations": {
+        "anyOf": [
+          {
+            "description": "Basic animation files included with the rigging result",
+            "properties": {
+              "walking_glb": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Walking animation in GLB format"
+              },
+              "walking_fbx": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Walking animation in FBX format"
+              },
+              "walking_armature_glb": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Walking armature only in GLB format"
+              },
+              "running_glb": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Running animation in GLB format"
+              },
+              "running_fbx": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Running animation in FBX format"
+              },
+              "running_armature_glb": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Running armature only in GLB format"
+              }
+            },
+            "title": "BasicAnimations",
+            "type": "object",
+            "x-fal-order-properties": [
+              "walking_glb",
+              "walking_fbx",
+              "walking_armature_glb",
+              "running_glb",
+              "running_fbx",
+              "running_armature_glb"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Basic walking and running animations. Only present when enable_rigging is true."
+      },
+      "rig_task_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Rigging task ID. Only present when enable_rigging is true.",
+        "title": "Rig Task Id"
+      },
+      "alpha_thumbnail": {
+        "anyOf": [
+          {
+            "properties": {
+              "url": {
+                "description": "The URL where the file can be downloaded from.",
+                "title": "Url",
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The mime type of the file.",
+                "examples": [
+                  "image/png"
+                ],
+                "title": "Content Type"
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The name of the file. It will be auto-generated if not provided.",
+                "examples": [
+                  "z9RV14K95DvU.png"
+                ],
+                "title": "File Name"
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The size of the file in bytes.",
+                "examples": [
+                  4404019
+                ],
+                "title": "File Size"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "title": "File",
+            "type": "object",
+            "x-fal-order-properties": [
+              "url",
+              "content_type",
+              "file_name",
+              "file_size"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Preview thumbnail with a transparent background (RGBA). Only present when alpha_thumbnail is true."
+      },
+      "low_poly": {
+        "anyOf": [
+          {
+            "description": "Low-poly model Meshy made beside the main model.",
+            "properties": {
+              "model_glb": {
+                "description": "Low-poly model in GLB format.",
+                "properties": {
+                  "url": {
+                    "description": "The URL where the file can be downloaded from.",
+                    "title": "Url",
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The mime type of the file.",
+                    "examples": [
+                      "image/png"
+                    ],
+                    "title": "Content Type"
+                  },
+                  "file_name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name of the file. It will be auto-generated if not provided.",
+                    "examples": [
+                      "z9RV14K95DvU.png"
+                    ],
+                    "title": "File Name"
+                  },
+                  "file_size": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The size of the file in bytes.",
+                    "examples": [
+                      4404019
+                    ],
+                    "title": "File Size"
+                  }
+                },
+                "required": [
+                  "url"
+                ],
+                "title": "File",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "url",
+                  "content_type",
+                  "file_name",
+                  "file_size"
+                ]
+              },
+              "model_urls": {
+                "description": "Low-poly model in each requested format.",
+                "properties": {
+                  "glb": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "GLB format 3D model"
+                  },
+                  "fbx": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "FBX format 3D model"
+                  },
+                  "obj": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "OBJ format 3D model"
+                  },
+                  "usdz": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "USDZ format 3D model"
+                  },
+                  "blend": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Blender format 3D model"
+                  },
+                  "stl": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "url": {
+                            "description": "The URL where the file can be downloaded from.",
+                            "title": "Url",
+                            "type": "string"
+                          },
+                          "content_type": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The mime type of the file.",
+                            "examples": [
+                              "image/png"
+                            ],
+                            "title": "Content Type"
+                          },
+                          "file_name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The name of the file. It will be auto-generated if not provided.",
+                            "examples": [
+                              "z9RV14K95DvU.png"
+                            ],
+                            "title": "File Name"
+                          },
+                          "file_size": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The size of the file in bytes.",
+                            "examples": [
+                              4404019
+                            ],
+                            "title": "File Size"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "title": "File",
+                        "type": "object",
+                        "x-fal-order-properties": [
+                          "url",
+                          "content_type",
+                          "file_name",
+                          "file_size"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "STL format 3D model"
+                  }
+                },
+                "title": "ModelUrls",
+                "type": "object",
+                "x-fal-order-properties": [
+                  "glb",
+                  "fbx",
+                  "obj",
+                  "usdz",
+                  "blend",
+                  "stl"
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "properties": {
+                      "url": {
+                        "description": "The URL where the file can be downloaded from.",
+                        "title": "Url",
+                        "type": "string"
+                      },
+                      "content_type": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The mime type of the file.",
+                        "examples": [
+                          "image/png"
+                        ],
+                        "title": "Content Type"
+                      },
+                      "file_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The name of the file. It will be auto-generated if not provided.",
+                        "examples": [
+                          "z9RV14K95DvU.png"
+                        ],
+                        "title": "File Name"
+                      },
+                      "file_size": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The size of the file in bytes.",
+                        "examples": [
+                          4404019
+                        ],
+                        "title": "File Size"
+                      }
+                    },
+                    "required": [
+                      "url"
+                    ],
+                    "title": "File",
+                    "type": "object",
+                    "x-fal-order-properties": [
+                      "url",
+                      "content_type",
+                      "file_name",
+                      "file_size"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Untextured preview of the low-poly model."
+              },
+              "task_id": {
+                "description": "Meshy low-poly task ID.",
+                "title": "Task Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "model_glb",
+              "model_urls",
+              "task_id"
+            ],
+            "title": "LowPolyModel",
+            "type": "object",
+            "x-fal-order-properties": [
+              "model_glb",
+              "model_urls",
+              "thumbnail",
+              "task_id"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Low-poly model. Only present when add_low_poly is true and Meshy made it."
+      }
+    },
+    "required": [
+      "model_glb",
+      "model_urls",
+      "prompt"
+    ],
+    "title": "TextTo3DV75Output",
+    "type": "object",
+    "x-fal-order-properties": [
+      "animation_glb",
+      "animation_fbx",
+      "model_glb",
+      "thumbnail",
+      "model_urls",
+      "texture_urls",
+      "seed",
+      "prompt",
+      "actual_prompt",
+      "rigged_character_glb",
+      "rigged_character_fbx",
+      "basic_animations",
+      "rig_task_id",
+      "alpha_thumbnail",
+      "low_poly"
+    ]
+  }
+}

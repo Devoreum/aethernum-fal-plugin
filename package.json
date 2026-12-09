@@ -1,0 +1,12 @@
+{
+  "name": "devoreum-fal-plugin",
+  "private": true,
+  "type": "module",
+  "description": "Devoreum's fal.ai plugin marketplace (fal-media).",
+  "scripts": {
+    "build": "node tools/build-skills.mjs",
+    "check": "node tools/build-skills.mjs --check",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

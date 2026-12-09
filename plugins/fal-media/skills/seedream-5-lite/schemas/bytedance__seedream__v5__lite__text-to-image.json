@@ -1,0 +1,282 @@
+{
+  "endpoint_id": "bytedance/seedream/v5/lite/text-to-image",
+  "server": "https://queue.fal.run",
+  "submit_path": "/bytedance/seedream/v5/lite/text-to-image",
+  "input": {
+    "properties": {
+      "prompt": {
+        "description": "The text prompt used to generate the image",
+        "examples": [
+          "Realistic DSLR photograph of anthropomorphic Penkingese dog enjoying a bowl of ramen on the Great Wall of China with the words \"Seedream 5.0 Lite available on fal\" visible at the top."
+        ],
+        "title": "Prompt",
+        "type": "string"
+      },
+      "image_size": {
+        "anyOf": [
+          {
+            "properties": {
+              "width": {
+                "default": 512,
+                "description": "The width of the generated image.",
+                "exclusiveMinimum": 0,
+                "maximum": 16384,
+                "title": "Width",
+                "type": "integer"
+              },
+              "height": {
+                "default": 512,
+                "description": "The height of the generated image.",
+                "exclusiveMinimum": 0,
+                "maximum": 16384,
+                "title": "Height",
+                "type": "integer"
+              }
+            },
+            "title": "SeedreamLiteImageSize",
+            "type": "object",
+            "x-fal-order-properties": [
+              "width",
+              "height"
+            ]
+          },
+          {
+            "enum": [
+              "square_hd",
+              "square",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9",
+              "auto_2K",
+              "auto_3K",
+              "auto_4K"
+            ],
+            "type": "string"
+          }
+        ],
+        "default": "auto_2K",
+        "description": "The size of the generated image. Custom dimensions within the provider's pixel and aspect limits are sent unchanged. Other sizes use compatible scaling. The provider's native pixel range is 2560x1440 to 4096x4096, with aspect ratio between 1/16 and 16.",
+        "title": "Image Size"
+      },
+      "num_images": {
+        "default": 1,
+        "description": "Number of separate model generations to be run with the prompt.",
+        "maximum": 6,
+        "minimum": 1,
+        "title": "Num Images",
+        "type": "integer"
+      },
+      "max_images": {
+        "default": 1,
+        "description": "Maximum images per generation in sequential mode. Ignored when sequential generation is disabled. Combined input references and outputs per generation cannot exceed 15.",
+        "maximum": 15,
+        "minimum": 1,
+        "title": "Max Images",
+        "type": "integer"
+      },
+      "sync_mode": {
+        "default": false,
+        "description": "If `True`, the media will be returned as a data URI and the output data won't be available in the request history.",
+        "title": "Sync Mode",
+        "type": "boolean"
+      },
+      "enable_safety_checker": {
+        "default": true,
+        "description": "If set to true, the safety checker will be enabled. Disabling it requires account authorization; unauthorized requests are always checked.",
+        "examples": [
+          true
+        ],
+        "title": "Enable Safety Checker",
+        "type": "boolean"
+      },
+      "output_format": {
+        "default": "jpeg",
+        "description": "The file format of the generated images.",
+        "enum": [
+          "jpeg",
+          "png"
+        ],
+        "title": "Output Format",
+        "type": "string"
+      },
+      "watermark": {
+        "default": false,
+        "description": "Whether to add the provider's visible watermark.",
+        "title": "Watermark",
+        "type": "boolean"
+      },
+      "sequential_image_generation": {
+        "anyOf": [
+          {
+            "enum": [
+              "auto",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Generate related images with `auto`, or one image per generation with `disabled`. When omitted, values of `max_images` above one enable `auto`.",
+        "title": "Sequential Image Generation"
+      },
+      "return_byteplus_urls": {
+        "default": false,
+        "description": "If set to true returns seedance-2 trusted URLs. Please note these urls expire in 24 hours.",
+        "title": "Return Byteplus Urls",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "prompt"
+    ],
+    "title": "SeedDream50LiteT2IInput",
+    "type": "object",
+    "x-fal-order-properties": [
+      "prompt",
+      "image_size",
+      "num_images",
+      "max_images",
+      "sync_mode",
+      "enable_safety_checker",
+      "output_format",
+      "watermark",
+      "sequential_image_generation",
+      "return_byteplus_urls"
+    ]
+  },
+  "output": {
+    "properties": {
+      "images": {
+        "description": "Generated images",
+        "examples": [
+          [
+            {
+              "url": "https://v3b.fal.media/files/b/0a8fbf48/fv693UaOADKqnujJRZN90_4518fc5e1fed4fb29963b22a8cc3d5a6.png"
+            }
+          ]
+        ],
+        "items": {
+          "description": "Represents an image file.",
+          "properties": {
+            "url": {
+              "description": "The URL where the file can be downloaded from.",
+              "title": "Url",
+              "type": "string"
+            },
+            "content_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The mime type of the file.",
+              "examples": [
+                "image/png"
+              ],
+              "title": "Content Type"
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name of the file. It will be auto-generated if not provided.",
+              "examples": [
+                "z9RV14K95DvU.png"
+              ],
+              "title": "File Name"
+            },
+            "file_size": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The size of the file in bytes.",
+              "examples": [
+                4404019
+              ],
+              "title": "File Size"
+            },
+            "width": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The width of the image in pixels.",
+              "examples": [
+                1024
+              ],
+              "title": "Width"
+            },
+            "height": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The height of the image in pixels.",
+              "examples": [
+                1024
+              ],
+              "title": "Height"
+            }
+          },
+          "required": [
+            "url"
+          ],
+          "title": "Image",
+          "type": "object",
+          "x-fal-order-properties": [
+            "url",
+            "content_type",
+            "file_name",
+            "file_size",
+            "width",
+            "height"
+          ]
+        },
+        "title": "Images",
+        "type": "array"
+      },
+      "seed": {
+        "description": "Seed used for generation.",
+        "examples": [
+          42
+        ],
+        "title": "Seed",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "images",
+      "seed"
+    ],
+    "title": "SeedDream50LiteT2IOutput",
+    "type": "object",
+    "x-fal-order-properties": [
+      "images",
+      "seed"
+    ]
+  }
+}
