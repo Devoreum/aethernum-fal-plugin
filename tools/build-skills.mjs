@@ -19,6 +19,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SKILLS, PLUGIN, MARKETPLACE, ANIMATION_LIBRARY_URL } from "./catalog.mjs";
+import { marketplaceJson } from "./marketplace.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN_DIR = path.join(ROOT, "plugins", PLUGIN.name);
@@ -360,20 +361,8 @@ async function main() {
     path.join(PLUGIN_DIR, ".claude-plugin", "plugin.json"),
     JSON.stringify({ name: PLUGIN.name, description: PLUGIN.description, version: PLUGIN.version, author: MARKETPLACE.owner }, null, 2) + "\n",
   );
-  files.set(
-    path.join(ROOT, ".claude-plugin", "marketplace.json"),
-    JSON.stringify(
-      {
-        $schema: "https://anthropic.com/claude-code/marketplace.schema.json",
-        name: MARKETPLACE.name,
-        description: MARKETPLACE.description,
-        owner: MARKETPLACE.owner,
-        plugins: [{ name: PLUGIN.name, description: PLUGIN.description, version: PLUGIN.version, source: `./plugins/${PLUGIN.name}`, category: "media" }],
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  const marketplaceFile = path.join(ROOT, ".claude-plugin", "marketplace.json");
+  files.set(marketplaceFile, marketplaceJson(await fs.readFile(marketplaceFile, "utf8").catch(() => null), PLUGIN, MARKETPLACE));
 
   let differs = 0;
   for (const [file, body] of files) {
