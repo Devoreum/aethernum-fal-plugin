@@ -12,6 +12,7 @@ Generated from fal's own API (`tools/build-skills.mjs`) — field lists and `sch
 - Text to image: `google/nano-banana-3`.
 - Edit or combine existing images (pass them in `image_urls`): `google/nano-banana-3/edit`.
 - Upscaling, SVG layers, segmentation, layer decomposition, dense perception and frames from video are in the `nano-banana-3-tools` skill.
+- Game sprites (animated sprite sheets, sprite stacking): the `game-sprites` skill has the tested workflow.
 
 ## What a call costs
 
