@@ -162,6 +162,82 @@ layer([(14, 1, 18, 4)], (40, 40, 200, 255)).save(d + "/hat.png")           # 4 a
   assert.equal(sizes.stdout.trim().split("),").length, 1, `one canvas size: ${sizes.stdout}`);
 });
 
+test("game-sprites: clean --anims names frames per row", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  const sheet = path.join(TMP, "sheet.png"); // written by the clean test above
+  if (!fs.existsSync(sheet)) return; // that test was skipped
+  const out = path.join(TMP, "clean-anims");
+  const r = spawnSync(PY, ["-I", SPRITE, "clean", sheet, "--cols", "3", "--rows", "2", "--out", out, "--colours", "8", "--anims", "walk,run"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const atlas = JSON.parse(fs.readFileSync(path.join(out, "atlas.json"), "utf8"));
+  assert.deepEqual(atlas.frames.map((f) => f.filename), ["walk_0", "walk_1", "walk_2", "run_0", "run_1", "run_2"]);
+  assert.deepEqual(atlas.meta.animations, { walk: ["walk_0", "walk_1", "walk_2"], run: ["run_0", "run_1", "run_2"] });
+  const bad = spawnSync(PY, ["-I", SPRITE, "clean", sheet, "--cols", "3", "--rows", "2", "--out", out, "--anims", "only_one"], { encoding: "utf8" });
+  assert.notEqual(bad.status, 0, "--anims must name one animation per row");
+});
+
+test("game-sprites: tiles cuts grid cells, splits joined pieces, snaps iso diamonds", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  // 10 screen px per art pixel throughout.
+  const make = `
+import sys, numpy as np
+from PIL import Image
+P = 10
+d = sys.argv[1]
+rng = np.random.default_rng(1)
+def big(a): return np.kron(a, np.ones((P, P, 1), np.uint8))
+# grid sheet, 2x2 cells of 8x8 art px: a wrapping grass texture, grass-over-dirt, empty, a prop
+g = np.zeros((16, 16, 4), np.uint8)
+grass = np.zeros((8, 8, 4), np.uint8); grass[...] = (80, 150, 60, 255); grass[1::4, 1::4] = (110, 180, 80, 255)
+edge = np.zeros((8, 8, 4), np.uint8); edge[:4] = (80, 150, 60, 255); edge[4:] = (150, 100, 50, 255)
+g[0:8, 0:8] = grass; g[0:8, 8:16] = edge
+g[11:16, 10:14] = (120, 120, 130, 255)   # a rock in the bottom-right cell
+Image.fromarray(big(g), "RGBA").save(d + "/grid.png")
+# split sheet: a 3x1 chunk of three 8x8 tiles (left end, middle, right end) and a small block apart
+s = np.zeros((20, 40, 4), np.uint8)
+s[2:10, 2:26] = (150, 100, 50, 255); s[2:4, 2:26] = (80, 150, 60, 255)
+s[2:10, 2:3] = (60, 40, 20, 255); s[2:10, 25:26] = (60, 40, 20, 255)
+s[14:18, 30:36] = (120, 120, 130, 255)
+Image.fromarray(big(s), "RGBA").save(d + "/split.png")
+# iso sheet: a flat diamond drawn 1.9:1 (38x20 art px) and a cube-ish block
+iso = np.zeros((40, 100, 4), np.uint8)
+for y in range(20):
+    for x in range(38):
+        if abs(x + 0.5 - 19) / 19 + abs(y + 0.5 - 10) / 10 <= 1: iso[5 + y, 5 + x] = (80, 150, 60, 255)
+iso[4:36, 60:92] = (150, 100, 50, 255)
+Image.fromarray(big(iso), "RGBA").save(d + "/iso.png")
+`;
+  const dir = path.join(TMP, "tiles-in");
+  fs.mkdirSync(dir, { recursive: true });
+  const mk = spawnSync(PY, ["-I", "-c", make, dir], { encoding: "utf8" });
+  assert.equal(mk.status, 0, mk.stderr);
+  const run = (args) => { const r = spawnSync(PY, ["-I", SPRITE, "tiles", ...args], { encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  const tilesOf = (out) => JSON.parse(fs.readFileSync(path.join(out, "tiles.json"), "utf8")).tiles;
+
+  // --grid: 3 non-empty cells of 8x8; the texture repeats both ways, grass-over-dirt only across
+  const g = run([path.join(dir, "grid.png"), "--out", path.join(TMP, "tiles-grid"), "--grid", "2x2", "--tile", "8"]);
+  assert.equal(g.tiles, 3, "empty cell skipped");
+  assert.deepEqual(tilesOf(path.join(TMP, "tiles-grid")).map((t) => [t.name, t.w, t.h]), [["r0c0", 8, 8], ["r0c1", 8, 8], ["r1c1", 8, 8]]);
+  assert.equal(g.repeats.r0c0, "both");
+  assert.equal(g.repeats.r0c1, "x");
+  assert.ok(fs.existsSync(path.join(TMP, "tiles-grid", "repeats.png")), "repeats.png written");
+
+  // objects + --split: the chunk is object 0 (higher row), cut into 3 tiles of 8x8; the small block keeps its shape (6x4)
+  const sp = run([path.join(dir, "split.png"), "--out", path.join(TMP, "tiles-split"), "--tile", "8", "--split", "0=3x1"]);
+  assert.equal(sp.objects, 2);
+  const st = tilesOf(path.join(TMP, "tiles-split"));
+  assert.deepEqual(st.map((t) => [t.name, t.w, t.h]), [["o0_r0c0", 8, 8], ["o0_r0c1", 8, 8], ["o0_r0c2", 8, 8], ["o1", 6, 4]]);
+  const badSplit = spawnSync(PY, ["-I", SPRITE, "tiles", path.join(dir, "split.png"), "--out", path.join(TMP, "tiles-bad"), "--tile", "8", "--split", "5=2x2"], { encoding: "utf8" });
+  assert.notEqual(badSplit.status, 0, "a split of a missing object fails");
+
+  // --iso: the 1.9:1 diamond becomes an exact 32x16 diamond (corners empty, centre filled); the block is scaled to 32 wide
+  const io = run([path.join(dir, "iso.png"), "--out", path.join(TMP, "tiles-iso"), "--iso", "--tile", "32"]);
+  assert.deepEqual(io.mode.flat, ["o0"]);
+  const it = tilesOf(path.join(TMP, "tiles-iso"));
+  assert.deepEqual([it[0].w, it[0].h], [32, 16]);
+  assert.equal(it[1].w, 32);
+  const px = spawnSync(PY, ["-I", "-c", "import sys, numpy as np; from PIL import Image; a = np.array(Image.open(sys.argv[1]).convert('RGBA')); print(int(a[0,0,3]), int(a[0,31,3]), int(a[15,0,3]), int(a[8,16,3]), int(a[8,1,3]), int(a[0,16,3]))", path.join(TMP, "tiles-iso", it[0].file)], { encoding: "utf8" });
+  assert.equal(px.stdout.trim(), "0 0 0 255 255 255", `diamond corners empty, centre and tips filled: ${px.stdout.trim()}`);
+});
+
 test("every skill's example input passes its endpoint's schema", () => {
   for (const skill of SKILLS) {
     for (const ep of skill.endpoints) {

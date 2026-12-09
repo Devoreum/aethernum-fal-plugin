@@ -8,7 +8,7 @@ Each skill has every input and output field of its endpoints, taken from fal's o
 |---|---|
 | `nano-banana-3` | `google/nano-banana-3`, `google/nano-banana-3/edit` |
 | `nano-banana-3-tools` | `google/nano-banana-3/` + `upsample`, `svg-layering`, `segment`, `layer-decomposition`, `dense-perception`, `video-to-image` |
-| `game-sprites` | a tested workflow on `google/nano-banana-3` + `/edit`: animated sprite sheets cleaned into game-ready frames (`scripts/sprite_sheet.py`, Python + Pillow + NumPy), and sprite stacking with [danielwh2/sprite-stacking](https://github.com/danielwh2/sprite-stacking) |
+| `game-sprites` | a tested workflow on `google/nano-banana-3` + `/edit`: animated sprite sheets cleaned into game-ready frames, platformer / top-down / isometric tilesets cut into exact tiles, 4-direction walks, cutout characters and parallax layers (`scripts/sprite_sheet.py`, Python + Pillow + NumPy), and sprite stacking with [danielwh2/sprite-stacking](https://github.com/danielwh2/sprite-stacking) |
 | `nano-banana-lite` | `google/nano-banana-lite`, `google/nano-banana-lite/edit` (Gemini 3.1 Flash Lite Image) |
 | `seedream-5-lite` | `bytedance/seedream/v5/lite/text-to-image`, `bytedance/seedream/v5/lite/edit` |
 | `meshy-7-1` | `meshy/v7.1/text-to-3d`, `meshy/v7.1/image-to-3d`, `meshy/v7.1/multi-image-to-3d` (built-in rigging + animation) |

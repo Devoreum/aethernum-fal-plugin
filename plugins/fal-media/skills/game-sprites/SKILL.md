@@ -1,6 +1,6 @@
 ---
 name: game-sprites
-description: "Make game sprites with Nano Banana 3 on fal.ai. Animated sprite sheets: a character picture, then one sheet per action (run, jump, attack…), cleaned into game-ready frames with one pixel size and palette, plus an atlas for Phaser, PixiJS or Godot. Sprite stacking: fake-3D pixel-art vehicles, props and buildings you can turn, from a 4-view sheet. Layer splitting: a character cut into parts with joints for cutout (skeletal) animation, and a background split into parallax layers. Use when the user wants sprites, a sprite sheet, character animation frames, pixel art game assets, a rotatable / sprite-stacked object, a rigged cutout character, or parallax backgrounds."
+description: "Make game sprites with Nano Banana 3 on fal.ai. Animated sprite sheets: a character picture, then one sheet per action (run, jump, attack…), cleaned into game-ready frames with one pixel size and palette, plus an atlas for Phaser, PixiJS or Godot. Sprite stacking: fake-3D pixel-art vehicles, props and buildings you can turn, from a 4-view sheet. Layer splitting: a character cut into parts with joints for cutout (skeletal) animation, and a background split into parallax layers. Game views: platformer, top-down RPG and isometric tilesets cut into exact tiles, and 4-direction walk sheets. Use when the user wants sprites, a sprite sheet, character animation frames, pixel art game assets, a tileset, a platformer / top-down / isometric game's art, a rotatable / sprite-stacked object, a rigged cutout character, or parallax backgrounds."
 ---
 
 # Game sprites with Nano Banana 3
@@ -10,6 +10,7 @@ A workflow tested on fal (`google/nano-banana-3`, `/edit` and `/layer-decomposit
 - **Animated sprite sheet** (a character that runs, jumps, attacks): section A.
 - **Sprite stacking**, fake 3D you can turn (top-down vehicles, props, buildings): section B.
 - **Layer splitting**: a character cut into parts that move on joints (no frames to generate), or a background split into parallax layers: section C.
+- **Game views** (tilesets and 4-direction walks for platformer, top-down RPG and isometric games): section D.
 
 Run fal calls with the plugin's script, as in the `nano-banana-3` skill (its guide has the cost table and every field):
 
@@ -25,6 +26,7 @@ The cleaner is `${CLAUDE_PLUGIN_ROOT}/skills/game-sprites/scripts/sprite_sheet.p
 - One character with three actions is about $0.30.
 - A 4-view sheet for stacking is about $0.07.
 - Layer splitting bills every returned layer as an image: 6 layers at 1K is about $0.25.
+- One game view (a tileset, the character redrawn for the camera, a 4-direction walk) is about $0.21. All three views together are about $0.55.
 
 Save every result so nothing is paid for twice.
 
@@ -200,4 +202,57 @@ Split this game background into depth layers for parallax scrolling. Keep every 
 
 - **Result:** the stacked layers matched the original closely (average difference 3 of 255). The sea continued under the cliffs and ground, so no holes opened when the layers slid.
 - **Use it:** draw the layers back to front, slightly larger than the screen (about 14%), and move each by the camera offset times its depth (sky 0.1, far 0.35, mid 0.7, front 1.0).
+
+## D. Game views: platformer, top-down, isometric
+
+The art for each kind of game, tested in pixel art. The full tested prompts are in `references/view-prompts.md`; reuse them, swapping in your own character and tiles.
+
+All of them use a 4×4 grid picture made with `sprite_sheet.py grid grid_4x4.png --cols 4 --rows 4 --cell 512x512`. Settings:
+- **Sheets** (tilesets and walks): `/edit` with `[grid_4x4.png, character]`, `resolution: "2K"`, `aspect_ratio: "1:1"`, `background: "transparent"`, `thinking_level: "high"`. Each takes 1–2 min.
+- **Character redrawn for the camera:** `/edit` with `[character]`, `resolution: "1K"`, `thinking_level: "medium"`. About 15 s.
+- **For a tileset,** pass the character only as a style reference and say `Image 2 shows the art style only: do NOT draw this character`. That keeps the tiles in the same pixel style and palette family.
+- **Tile colours:** let `tiles` use the sheet's own colours (default 64). With the character as `--ref`, water turned green, because the character has no blue. 32 colours weren't enough for 16 different tiles either.
+
+Every `tiles` run writes:
+- `tileset.png`: a regular grid (8 per row, every cell the same size), so Tiled, LDtk and Godot's TileSet can use it directly
+- `tiles.json`: where each tile sits in it
+- `repeats.png`: each solid tile laid 3×3. Look at it: the edge check in `report.json` can't see patterns.
+
+### Platformer (side view)
+
+- **Character:** use section A's run and jump sheets. For 16 px tiles, clean them at `--ref-height 32` (2 tiles tall).
+- **Tileset:** the model ignores the grid for ground and paints joined pieces: a 3×3 grass-and-dirt block, a 3-wide one-way platform, a column of blocks, a small floating block. That is useful, because pieces cut from one chunk join exactly. Cut it in two runs:
+  ```bash
+  python3 sprite_sheet.py tiles tileset_sheet.png --out plat/ --tile 16                     # numbers the pieces (report.json)
+  python3 sprite_sheet.py tiles tileset_sheet.png --out plat/ --tile 16 --split 1=3x3 --split 2=3x1 --split 3=1x3
+  ```
+  Pieces you don't split, like the floating block, keep their own shape at the same pixel size.
+- **Check the fill:** the middle of the 3×3 chunk repeats without a seam, but the model shaded the chunk's centre lighter, so a big dirt area shows a checkerboard in `repeats.png` and in the level. Not tested yet: ask for the fill tile on its own as "evenly textured, no lighter centre", or use the edge tiles around a darker fill.
+
+### Top-down RPG
+
+- **Character:** the redraw gave the same fox facing the camera.
+- **Walk:** the 4-direction sheet (rows down, left, right, up; 4 frames each) kept him the same in every row, with the face or the back and backpack correctly shown. Left, right and up walk well; **the "down" row barely moves its legs**. Check it in `preview.gif`.
+- **Cleaning the walk:** `clean --anims down,left,right,up` names the frames `down_0…up_3` and lists them in `meta.animations`.
+  - Phaser: `this.anims.create({ key: "down", frames: this.anims.generateFrameNames("fox", { prefix: "down_", start: 0, end: 3 }), frameRate: 8, repeat: -1 })`
+  - Godot: one SpriteFrames animation per row.
+- **Tileset:** the tiles stay in their cells, so cut with `tiles --grid 4x4 --tile 16`.
+  - Grass, flowers, path and water repeat smoothly.
+  - Path borders and shores repeat along their edge, so straight paths and shorelines work.
+  - A 4×4 sheet has no corner pieces, so curves and pond corners need another sheet (not tested).
+- **Props are too small:** drawn inside one cell, they come out tile-sized, so a tree is smaller than the character. Not tested yet: ask for big props across 2×2 cells, or make them in a separate sheet.
+
+### Isometric
+
+- **Character:** the redraw gave the same fox facing south-east.
+- **Walk:** the sheet (rows south-east, south-west, north-east, north-west) shows the front for the two lower directions and the back with the backpack for the two upper ones. All four rows walk well. Clean with `--anims se,sw,ne,nw`.
+- **Tileset:** every item came out clean, one per cell: floor diamonds, cubes, stairs, a half block, props.
+  - **The diamonds were 1.91:1, not 2:1.** `tiles --iso --tile 32` scales every item to 32 px wide and snaps flat floor tiles to an exact 32×16 diamond.
+  - Cubes come out 32×34.
+  - **Props came with their own floor diamond** (a tree on grass, a rock on dirt). Draw them instead of that cell's floor tile.
+- **Drawing the map:**
+  - Screen position of cell (x, y): `sx = (x − y) · 16`, `sy = (x + y) · 8`.
+  - Draw every floor tile first.
+  - Then draw objects and characters sorted by `x + y`.
+  - Put each item's bottom corner on its cell's bottom corner.
 

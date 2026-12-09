@@ -83,7 +83,7 @@ export const SKILLS = [
   {
     name: "game-sprites",
     handwritten: true,
-    description: "Game sprites with Nano Banana 3: animated sprite sheets cleaned into game-ready frames, and sprite stacking.",
+    description: "Game sprites with Nano Banana 3: animated sprite sheets, sprite stacking, layer splitting, and platformer / top-down / isometric tilesets and walks.",
     endpoints: [],
   },
   {

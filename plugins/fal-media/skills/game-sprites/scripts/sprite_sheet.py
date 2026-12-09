@@ -5,6 +5,7 @@ and a cleaner that turns the sheet it returns into game-ready frames.
   sprite_sheet.py grid  --cols C --rows R --cell WxH OUT.png
   sprite_sheet.py clean SHEET.png --cols C --rows R --out DIR [options]
   sprite_sheet.py parts NAME=LAYER.png ... --body NAME --out DIR [--pixel auto|N|off] [--ref CHAR.png]
+  sprite_sheet.py tiles SHEET.png --out DIR [--grid CxR | --split K=CxR ... | --iso] [--tile N|auto]
 
 grid: thin grey lines on white, C x R cells of W x H px. Pick cells so the whole grid has one
 of Nano Banana 3's aspect ratios (3x2 of 512x512 = 3:2, 4x2 of 480x540 = 16:9, 2x2 = 1:1,
@@ -18,6 +19,8 @@ clean options:
                        art pixel); off = painted or cartoon art, keep full resolution
   --max-height N       with --pixel off: shrink frames so the tallest is N px
   --colours N          palette size for pixel art (default 24; 0 = keep every colour)
+  --anims A,B,…        one animation per ROW of the sheet (e.g. down,left,right,up for a
+                       4-direction walk): frames are named A_0, A_1, … and listed in meta.animations
   --fps F --scale S    preview speed and zoom
 
 clean writes: frames/NN.png, strip.png (every frame in one row, all the same size),
@@ -38,6 +41,22 @@ every part on the shared canvas so they stay lined up, snaps pixel art to one gr
 part, the contact pixels closest to the body's centre. Writes DIR/<name>.png, rig.json (canvas
 size, draw order, joint and box per part; the body's joint is its hips) and apart.png (the parts
 pulled apart, to check the cut). Rotate each part about its joint to animate it.
+
+tiles: a tileset sheet into exact pixel-art tiles of N x N art pixels (--tile auto picks N from
+the sheet's pixel grid). Three ways to cut:
+  --grid CxR      cut along the sheet's grid cells (top-down tilesets: Nano Banana 3 keeps the
+                  cells there). Empty cells are skipped.
+  (default)       each separate piece is one object, numbered in reading order (report.json
+                  lists them with their boxes); --split K=CxR cuts object K's box into C x R
+                  tiles (platformer sheets: the model paints the ground as one chunk, e.g. 3x3,
+                  so its tiles join exactly).
+  --iso           each piece is one isometric item: scaled to N art px wide; flat floor tiles
+                  (about 2:1) are snapped to an exact N x N/2 diamond.
+Writes tiles/NN.png, tileset.png (8 tiles per row, bottom-aligned), tiles.json (each tile's
+source box, size and place in tileset.png), repeats.png (every solid tile laid 3 x 3, to see
+patterns the edge check can't) and report.json: for every solid tile, how well it repeats next
+to a copy of itself across (x) and down (y). A fill tile should repeat both ways; an edge tile
+(grass along the top) only across.
 
 Needs Python 3 with Pillow and NumPy (pip install pillow numpy).
 """
@@ -302,13 +321,23 @@ def clean(a):
     S = a.scale if pixel else 1
     strip.resize((strip.width * S, strip.height * S), Image.NEAREST).save(out / f"strip_x{S}.png")
     pivot = {"x": round((left + pad) / FW, 4), "y": round((FH - pad) / FH, 4)}
+    names = [f"{c:02d}" for c in range(len(cells))]
+    animations = None
+    if a.anims:
+        rows_named = [n.strip() for n in a.anims.split(",") if n.strip()]
+        if len(rows_named) != a.rows:
+            raise SystemExit(f"--anims names {len(rows_named)} animations but the sheet has {a.rows} rows")
+        names = [f"{rows_named[c // a.cols]}_{c % a.cols}" for c in range(len(cells))]
+        animations = {n: [f"{n}_{i}" for i in range(a.cols) if frames[r * a.cols + i] is not None] for r, n in enumerate(rows_named)}
     atlas = {
-        "frames": [{"filename": f"{c:02d}", "frame": {"x": c * FW, "y": 0, "w": FW, "h": FH}, "rotated": False, "trimmed": False,
+        "frames": [{"filename": names[c], "frame": {"x": c * FW, "y": 0, "w": FW, "h": FH}, "rotated": False, "trimmed": False,
                     "spriteSourceSize": {"x": 0, "y": 0, "w": FW, "h": FH}, "sourceSize": {"w": FW, "h": FH}, "pivot": pivot}
                    for c in range(len(cells))],
         "meta": {"app": "fal-media game-sprites", "image": "strip.png", "format": "RGBA8888", "size": {"w": FW * len(cells), "h": FH},
                  "scale": "1", "fps": a.fps, "frame_size": [FW, FH], "pixel_art": pixel},
     }
+    if animations:
+        atlas["meta"]["animations"] = animations
     (out / "atlas.json").write_text(json.dumps(atlas, indent=2))
     gs = a.scale if pixel else max(1, round(256 / FH)) if FH < 256 else 1
     shots = []
@@ -448,8 +477,204 @@ def parts(a):
     print(json.dumps(report))
 
 
+def sample_grid(rgba, x0, y0, period_x, period_y, nx, ny):
+    """Exactly nx x ny art pixels from the box at (x0, y0): the most common colour in each block's middle."""
+    h, w = rgba.shape[:2]
+    out = np.zeros((ny, nx, 4), np.uint8)
+    for j in range(ny):
+        ya, yb = int(round(y0 + (j + 0.2) * period_y)), int(round(y0 + (j + 0.8) * period_y))
+        ya, yb = max(ya, 0), min(max(yb, ya + 1), h)
+        for i in range(nx):
+            xa, xb = int(round(x0 + (i + 0.2) * period_x)), int(round(x0 + (i + 0.8) * period_x))
+            xa, xb = max(xa, 0), min(max(xb, xa + 1), w)
+            if ya >= h or xa >= w:
+                continue
+            blk = rgba[ya:yb, xa:xb].reshape(-1, 4)
+            op = blk[blk[:, 3] >= 128]
+            if len(op) * 2 < len(blk):
+                continue
+            q = op[:, :3] // 4
+            cols, cnt = np.unique(q, axis=0, return_counts=True)
+            out[j, i, :3] = np.median(op[(q == cols[cnt.argmax()]).all(1)][:, :3], 0)
+            out[j, i, 3] = 255
+    return out
+
+
+def seam_score(t):
+    """How much a tile's right edge differs from its left (x) and its bottom from its top (y), relative to
+    neighbouring columns/rows inside it: about 1 or less = repeats next to a copy of itself without a seam."""
+    if (t[..., 3] < 255).any():
+        return None  # tiles with transparent parts aren't meant to repeat on their own
+    a = t[..., :3].astype(int)
+    inner_x = np.abs(a[:, 1:] - a[:, :-1]).sum(-1).mean() + 1
+    inner_y = np.abs(a[1:] - a[:-1]).sum(-1).mean() + 1
+    return {"x": round(float(np.abs(a[:, 0] - a[:, -1]).sum(-1).mean() / inner_x), 2), "y": round(float(np.abs(a[0] - a[-1]).sum(-1).mean() / inner_y), 2)}
+
+
+def tiles(a):
+    out = Path(a.out)
+    (out / "tiles").mkdir(parents=True, exist_ok=True)
+    for old in (out / "tiles").glob("*.png"):
+        old.unlink()
+    im = load_rgba(a.sheet)
+    H, W = im.shape[:2]
+    report = {"sheet": a.sheet, "size": [W, H]}
+    period = None
+    if a.tile == "auto":
+        m = im[..., 3] >= 128
+        period, _, r = period_and_phase(edges(im[..., :3], m, 0), 3.0, 64.0)
+        if period is None:
+            raise SystemExit("tiles: could not find a pixel grid: pass --tile N")
+        report["pixel"] = {"period": round(period, 2), "grid_strength": round(r, 3)}
+    made = []  # (name, art rgba, source box)
+
+    def n_for(px):  # art pixels across a tile that is px screen pixels wide
+        return int(a.tile) if a.tile != "auto" else max(4, int(round(px / period)))
+
+    if a.grid:
+        cols, rows = (int(v) for v in a.grid.lower().split("x"))
+        cw, ch = W / cols, H / rows
+        n = n_for(cw)
+        for r_ in range(rows):
+            for c in range(cols):
+                x0, y0 = c * cw, r_ * ch
+                cell = im[int(y0) : int(y0 + ch), int(x0) : int(x0 + cw)]
+                if (cell[..., 3] > 0).mean() < 0.02:
+                    continue
+                made.append((f"r{r_}c{c}", sample_grid(im, x0, y0, cw / n, ch / n, n, n), [int(x0), int(y0), int(cw), int(ch)]))
+        report["mode"] = {"grid": [cols, rows], "tile_art_px": n}
+    else:
+        # objects: separate pieces in reading order (rows of pieces, then left to right)
+        mask = im[..., 3] > 0
+        k = 4
+        small = np.zeros(((H + k - 1) // k, (W + k - 1) // k), bool)
+        for dy in range(k):
+            for dx in range(k):
+                part = mask[dy::k, dx::k]
+                small[: part.shape[0], : part.shape[1]] |= part
+        lab, nb = label(small)
+        sizes = np.bincount(lab.ravel())
+        objs = []
+        for i in range(1, nb + 1):
+            if sizes[i] < 0.002 * small.size:
+                continue  # specks
+            ys, xs = np.nonzero(lab == i)
+            objs.append([int(xs.min() * k), int(ys.min() * k), int(min((xs.max() + 1) * k, W)), int(min((ys.max() + 1) * k, H))])
+        if not objs:
+            raise SystemExit("tiles: no pieces found")
+        # reading order: rows by where pieces stand (their bottom edge), then left to right
+        tol = 0.5 * float(np.median([b[3] - b[1] for b in objs]))
+        objs.sort(key=lambda b: b[3])
+        rows_, cur = [], []
+        for b in objs:
+            if cur and b[3] - cur[0][3] > tol:
+                rows_.append(cur)
+                cur = []
+            cur.append(b)
+        rows_.append(cur)
+        objs = [b for row in rows_ for b in sorted(row, key=lambda b: b[0])]
+        # tighten each box to its opaque pixels at full resolution
+        boxes = []
+        for b in objs:
+            sub = im[b[1] : b[3], b[0] : b[2], 3] > 0
+            ys, xs = np.nonzero(sub)
+            boxes.append([b[0] + int(xs.min()), b[1] + int(ys.min()), b[0] + int(xs.max()) + 1, b[1] + int(ys.max()) + 1])
+        report["objects"] = [{"k": i, "box": [b[0], b[1], b[2] - b[0], b[3] - b[1]]} for i, b in enumerate(boxes)]
+        splits = {}
+        for spec in a.split or []:
+            kk, cr = spec.split("=")
+            splits[int(kk)] = tuple(int(v) for v in cr.lower().split("x"))
+        bad = [kk for kk in splits if kk >= len(boxes)]
+        if bad:
+            raise SystemExit(f"tiles: --split object {bad} doesn't exist; report.json lists {len(boxes)} objects")
+        if a.iso:
+            if a.tile == "auto":
+                raise SystemExit("tiles: --iso needs --tile N (the floor diamond's width in art pixels, e.g. 32)")
+            n = int(a.tile)
+            for i, (x0, y0, x1, y1) in enumerate(boxes):
+                w, h = x1 - x0, y1 - y0
+                p = w / n
+                flat = 1.75 <= w / h <= 2.25
+                ny = n // 2 if flat else max(1, int(round(h / p)))
+                t = sample_grid(im, x0, y0, p, h / ny, n, ny)
+                if flat:  # exact 2:1 diamond: clear outside, fill holes inside from the nearest row
+                    yy, xx = np.mgrid[0:ny, 0:n]
+                    inside = np.abs((xx + 0.5) - n / 2) / (n / 2) + np.abs((yy + 0.5) - ny / 2) / (ny / 2) <= 1.0
+                    t[~inside] = 0
+                    for y_, x_ in zip(*np.nonzero(inside & (t[..., 3] == 0))):
+                        row = np.nonzero(t[y_, :, 3])[0]
+                        if len(row):
+                            t[y_, x_] = t[y_, row[np.abs(row - x_).argmin()]]
+                made.append((f"o{i}", t, [x0, y0, w, h]))
+            report["mode"] = {"iso": True, "tile_art_px": n, "flat": [f"o{i}" for i, b in enumerate(boxes) if 1.75 <= (b[2] - b[0]) / (b[3] - b[1]) <= 2.25]}
+        else:
+            # split pieces become N x N tiles; whole pieces (props, odd shapes) keep their own shape at
+            # the split tiles' pixel size, so a small floating block isn't stretched to a full tile
+            if period is None and splits:
+                n0 = int(a.tile)
+                period = float(np.median([(boxes[kk][2] - boxes[kk][0]) / cs / n0 for kk, (cs, rs) in splits.items()]))
+            for i, (x0, y0, x1, y1) in enumerate(boxes):
+                if i in splits:
+                    cs, rs = splits[i]
+                    tw, th = (x1 - x0) / cs, (y1 - y0) / rs
+                    n = n_for(tw)
+                    for r_ in range(rs):
+                        for c in range(cs):
+                            made.append((f"o{i}_r{r_}c{c}", sample_grid(im, x0 + c * tw, y0 + r_ * th, tw / n, th / n, n, n), [int(x0 + c * tw), int(y0 + r_ * th), int(tw), int(th)]))
+                else:
+                    w, h = x1 - x0, y1 - y0
+                    if period:
+                        nx, ny = max(1, int(round(w / period))), max(1, int(round(h / period)))
+                    else:
+                        nx = ny = int(a.tile)
+                    made.append((f"o{i}", sample_grid(im, x0, y0, w / nx, h / ny, nx, ny), [x0, y0, w, h]))
+            report["mode"] = {"objects": True, "splits": {str(kk): list(v) for kk, v in splits.items()}, "art_px_period": round(period, 2) if period else None}
+    if a.colours:
+        src = load_rgba(a.ref) if a.ref else np.concatenate([t[t[..., 3] == 255] for _, t, _ in made])[None]
+        pal = make_palette(src[src[..., 3] >= 128][:, :3], a.colours)
+        made = [(nm, apply_palette(t, pal), b) for nm, t, b in made]
+        report["palette"] = len(pal)
+    per_row = 8
+    cw = max(t.shape[1] for _, t, _ in made)
+    rh = max(t.shape[0] for _, t, _ in made)
+    rows_n = (len(made) + per_row - 1) // per_row
+    sheet = np.zeros((rows_n * rh, per_row * cw, 4), np.uint8)
+    entries, seams = [], {}
+    for i, (nm, t, b) in enumerate(made):
+        x, y = (i % per_row) * cw, (i // per_row) * rh + (rh - t.shape[0])
+        sheet[y : y + t.shape[0], x : x + t.shape[1]] = t
+        Image.fromarray(t, "RGBA").save(out / "tiles" / f"{i:02d}_{nm}.png")
+        sc = seam_score(t)
+        if sc is not None:
+            seams[nm] = sc
+        entries.append({"i": i, "name": nm, "file": f"tiles/{i:02d}_{nm}.png", "x": x, "y": y, "w": int(t.shape[1]), "h": int(t.shape[0]), "source": b, "seam": sc})
+    Image.fromarray(sheet, "RGBA").save(out / "tileset.png")
+    S = max(1, round(512 / max(sheet.shape[1], 1)))
+    Image.fromarray(sheet, "RGBA").resize((sheet.shape[1] * S, sheet.shape[0] * S), Image.NEAREST).save(out / f"tileset_x{S}.png")
+    (out / "tiles.json").write_text(json.dumps({"image": "tileset.png", "cell": [cw, rh], "per_row": per_row, "tiles": entries}, indent=2))
+    # repeats.png: every solid tile laid 3 x 3 next to copies of itself. The seam score only compares
+    # edges; this shows patterns too (a lighter centre turns into a visible checkerboard).
+    solid = [t for _, t, _ in made if not (t[..., 3] < 255).any()]
+    if solid:
+        th, tw = solid[0].shape[:2]
+        per = min(6, len(solid))
+        gap = max(2, tw // 4)
+        rep_ = np.full(((len(solid) + per - 1) // per * (3 * th + gap) + gap, per * (3 * tw + gap) + gap, 4), (226, 232, 240, 255), np.uint8)
+        for i, t in enumerate(solid):
+            if t.shape[:2] != (th, tw):
+                continue
+            y, x = gap + (i // per) * (3 * th + gap), gap + (i % per) * (3 * tw + gap)
+            rep_[y : y + 3 * th, x : x + 3 * tw] = np.tile(t, (3, 3, 1))
+        RS = max(1, round(768 / rep_.shape[1]))
+        Image.fromarray(rep_, "RGBA").resize((rep_.shape[1] * RS, rep_.shape[0] * RS), Image.NEAREST).save(out / "repeats.png")
+    report.update({"tiles": len(made), "seams": seams,
+                   "repeats": {k: ("both" if v["x"] <= 1.5 and v["y"] <= 1.5 else "x" if v["x"] <= 1.5 else "y" if v["y"] <= 1.5 else "no") for k, v in seams.items()}})
+    (out / "report.json").write_text(json.dumps(report, indent=2))
+    print(json.dumps({k: report[k] for k in report if k not in ("objects",)} | {"objects": len(report.get("objects", []))}))
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Sprite sheets for games: grid picture, sheet cleaner, layer parts.")
+    ap = argparse.ArgumentParser(description="Sprite sheets for games: grid picture, sheet cleaner, layer parts, tilesets.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("grid", help="make an alignment grid picture")
     g.add_argument("out")
@@ -466,6 +691,7 @@ def main():
     c.add_argument("--ref-height", type=int)
     c.add_argument("--colours", type=int, default=24)
     c.add_argument("--max-height", type=int)
+    c.add_argument("--anims")
     c.add_argument("--fps", type=float, default=10)
     c.add_argument("--scale", type=int, default=4)
     pa = sub.add_parser("parts", help="character parts from layer-decomposition: registered parts + joints")
@@ -475,7 +701,18 @@ def main():
     pa.add_argument("--pixel", default="auto")
     pa.add_argument("--ref")
     pa.add_argument("--colours", type=int, default=24)
+    tl = sub.add_parser("tiles", help="a tileset sheet into exact pixel-art tiles")
+    tl.add_argument("sheet")
+    tl.add_argument("--out", required=True)
+    tl.add_argument("--tile", default="auto", help="art pixels per tile side (e.g. 16), or auto")
+    tl.add_argument("--grid", help="CxR: cut along the sheet's grid cells")
+    tl.add_argument("--split", action="append", help="K=CxR: cut object K into C x R tiles (repeatable)")
+    tl.add_argument("--iso", action="store_true", help="isometric items: N px wide, flat tiles snapped to an N x N/2 diamond")
+    tl.add_argument("--ref", help="take the palette from this picture (not a character: it lacks the tiles' colours)")
+    tl.add_argument("--colours", type=int, default=64)
     a = ap.parse_args()
+    if a.cmd == "tiles":
+        return tiles(a)
     if a.cmd == "grid":
         return grid(a)
     if a.cmd == "parts":
