@@ -228,3 +228,45 @@ test("fal's errors come back with fal's message, never the key", async () => {
   assert.match(r.stderr, /HTTP 422.*image_url must be a URL/);
   assert.doesNotMatch(r.stderr + r.stdout, /test-key-123/);
 });
+
+// ---- devoreum-gen plugin: manifest, marketplace entry, and the dgen script against a fake service ----
+test("devoreum-gen plugin is registered and carries no secrets", () => {
+  const mk = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
+  const entry = mk.plugins.find((p) => p.name === "devoreum-gen");
+  assert.ok(entry, "marketplace entry");
+  const dir = path.join(ROOT, entry.source);
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, ".claude-plugin", "plugin.json"), "utf8"));
+  assert.equal(manifest.name, "devoreum-gen");
+  const md = fs.readFileSync(path.join(dir, "skills", "devoreum-gen", "SKILL.md"), "utf8");
+  assert.match(md, /^---\nname: devoreum-gen\n/);
+  const script = fs.readFileSync(path.join(dir, "scripts", "dgen.mjs"), "utf8");
+  assert.match(script, /aethernum\.dev/, "default service URL is built in");
+  assert.doesNotMatch(script + md, /127\.0\.0\.1|pm2 restart/, "no workspace-local details");
+});
+
+test("dgen sends the DGEN_KEY to DGEN_URL and reports 401 clearly", async () => {
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    seen.push(req.headers["x-gen-key"]);
+    if (req.headers["x-gen-key"] !== "k-good") { res.writeHead(401); return res.end('{"error":"unauthorized"}'); }
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({ spend: { total: 1.5, today: 0.5, capTotal: 280, capDaily: 40, count: 3 }, models: {}, limits: {} }));
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  const dgen = path.join(ROOT, "plugins", "devoreum-gen", "scripts", "dgen.mjs");
+  const run = (key) => new Promise((resolve) => {
+    const p = spawn(process.execPath, [dgen, "status"], { env: { PATH: process.env.PATH, HOME: TMP, DGEN_URL: url, DGEN_KEY: key, DGEN_KEY_FILE: path.join(TMP, "none") } });
+    let err = ""; p.stderr.on("data", (c) => (err += c)); p.stdout.resume();
+    p.on("close", (status) => resolve({ status, err }));
+  });
+  try {
+    const bad = await run("bad-key-xyz");
+    assert.equal(bad.status, 1);
+    assert.match(bad.err, /unauthorized/);
+    assert.doesNotMatch(bad.err, /bad-key-xyz/, "key is never printed");
+    const good = await run("k-good");
+    assert.equal(good.status, 0, good.err);
+    assert.ok(seen.includes("k-good"));
+  } finally { srv.close(); }
+});

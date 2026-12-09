@@ -1,6 +1,6 @@
 # Devoreum fal plugin marketplace
 
-One Claude Code plugin, **`fal-media@devoreum-fal`**, that runs fal.ai image and 3D models.
+Two Claude Code plugins: **`fal-media@devoreum-fal`** runs fal.ai image and 3D models, and **`devoreum-gen@devoreum-fal`** generates video, music, images and text through Devoreum's hosted devoreum-gen service (see [devoreum-gen](#devoreum-gen) below).
 
 Each skill has every input and output field of its endpoints, taken from fal's own API, plus fal's JSON Schemas. One script runs any of them.
 
@@ -59,3 +59,23 @@ npm test        # schemas, examples, refusals, and the whole protocol against a 
 ```
 
 The endpoints and the "when to use" lines are in `tools/catalog.mjs`. Everything else is generated, so don't hand-edit `SKILL.md` or `schemas/`. Bump `PLUGIN.version` in the catalog when you publish a change.
+
+## devoreum-gen
+
+**`devoreum-gen@devoreum-fal`** gives Claude the `dgen` command: Veo 3.1 video (incl. start/end frame), Lyria music, and Gemini / Nano Banana images and text. It talks to Devoreum's hosted service at `https://fda61114-c291-419a-93f0-9dd934293707-19321.aethernum.dev` (built into the script), which calls Google Vertex AI on the owner's Google Cloud free-trial credit. The service enforces its own caps ($280 total, $40/day) and rate limits, shared by everyone who uses it.
+
+You need the service's **access key** from its owner. The key is never stored in this repo.
+
+In an Aethernum team: add this marketplace as a source, add **devoreum-gen** to the Library, add the team variable `DGEN_KEY` (Team provides), then add the plugin to the team's setup.
+
+Elsewhere (plain Claude Code):
+
+```bash
+claude plugin marketplace add Devoreum/aethernum-fal-plugin
+claude plugin install devoreum-gen@devoreum-fal
+export DGEN_KEY=...            # from the service owner
+# optional: export DGEN_URL=...  to use another deployment
+node plugins/devoreum-gen/scripts/dgen.mjs status   # free: spend, caps, models
+```
+
+The script needs Node 18+ and nothing else. See `plugins/devoreum-gen/skills/devoreum-gen/SKILL.md` for the commands, prices and exit codes.
