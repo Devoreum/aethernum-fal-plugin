@@ -7,12 +7,15 @@
 // A skill may also name a hand-written guide in tools/guides/ (how to use the
 // model's features, gotchas, what fal doesn't offer). It goes into the skill
 // as written, except {{cost-table}}, which the build fills in from fal's price.
+//
+// A skill marked `handwritten: true` (a workflow across endpoints, with its own
+// scripts) lives as-is in plugins/fal-media/skills/<name>/: the build leaves it alone.
 
 export const PLUGIN = {
   name: "fal-media",
-  version: "1.1.0",
+  version: "1.2.0",
   description:
-    "fal.ai image generation (Nano Banana 3, Nano Banana Lite, Seedream 5.0 Lite) and 3D (Meshy 7.1 / 7.5 text and image to 3D, rigging, animation, retexture, relief), with every endpoint's full schema in its skill and one script that runs any of them.",
+    "fal.ai image generation (Nano Banana 3, Nano Banana Lite, Seedream 5.0 Lite), game sprites (animated sheets and sprite stacking with Nano Banana 3), and 3D (Meshy 7.1 / 7.5 text and image to 3D, rigging, animation, retexture, relief), with every endpoint's full schema in its skill and one script that runs any of them.",
 };
 
 export const MARKETPLACE = {
@@ -44,6 +47,7 @@ export const SKILLS = [
       "Text to image: `google/nano-banana-3`.",
       "Edit or combine existing images (pass them in `image_urls`): `google/nano-banana-3/edit`.",
       "Upscaling, SVG layers, segmentation, layer decomposition, dense perception and frames from video are in the `nano-banana-3-tools` skill.",
+      "Game sprites (animated sprite sheets, sprite stacking): the `game-sprites` skill has the tested workflow.",
     ],
     endpoints: [
       { id: "google/nano-banana-3", example: { prompt: "A red fox in a snowy forest at dawn, photorealistic" } },
@@ -75,6 +79,12 @@ export const SKILLS = [
     ],
     guide: "nano-banana-3-tools.md",
     imageTokens: NB3_IMAGE_TOKENS,
+  },
+  {
+    name: "game-sprites",
+    handwritten: true,
+    description: "Game sprites with Nano Banana 3: animated sprite sheets cleaned into game-ready frames, and sprite stacking.",
+    endpoints: [],
   },
   {
     name: "nano-banana-lite",

@@ -4,6 +4,7 @@
 //   - the whole fal protocol (submit / status / result / cancel / upload / multipart / downloads)
 //     against a local fake fal that checks every request the way fal's official client sends it
 //   - the generated files match the catalog (every endpoint has a schema + a SKILL.md section with fal's price)
+//   - game-sprites' sheet cleaner on a synthetic sheet (when Python with Pillow + NumPy is there)
 //
 // Run: node --test tests/
 import { test, after } from "node:test";
@@ -49,6 +50,72 @@ test("every endpoint in the catalog has its schema file and a section in its SKI
       // Every input field of fal's schema is listed in the skill.
       for (const field of Object.keys(s.input.properties)) assert.ok(md.includes(`| \`${field}\``), `${ep.id}: field ${field} listed`);
     }
+  }
+});
+
+// game-sprites: the sheet cleaner on a synthetic pixel-art sheet (needs Python 3 + Pillow + NumPy;
+// set PYTHON to pick the interpreter, skipped when they're missing).
+const PY = process.env.PYTHON || "python3";
+const SPRITE = path.join(PLUGIN, "skills", "game-sprites", "scripts", "sprite_sheet.py");
+const hasPillow = spawnSync(PY, ["-c", "import PIL, numpy"], { encoding: "utf8" }).status === 0;
+
+test("game-sprites: grid picture has the asked size and ratio", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  const out = path.join(TMP, "grid.png");
+  const r = spawnSync(PY, ["-I", SPRITE, "grid", out, "--cols", "4", "--rows", "2", "--cell", "480x540"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout), { grid: out, size: [1920, 1080], ratio: "16:9" });
+});
+
+test("game-sprites: clean recovers the pixel grid, frames, palette and atlas (transparent and white sheets)", { skip: !hasPillow && "no Python with Pillow + NumPy" }, () => {
+  // 3x2 cells; each sprite is 8x16 opaque art pixels (on a 12x16 canvas) drawn at 10 px per art pixel, legs moving per frame,
+  // one sprite straddling its cell's right edge; a 2 px speck; a white-background copy.
+  const make = `
+import sys, numpy as np
+from PIL import Image
+P = 10
+sheet = np.zeros((600, 900, 4), np.uint8)
+for c in range(6):
+    art = np.zeros((16, 12, 4), np.uint8)
+    art[0:8, 2:10] = (230, 120, 40, 255)           # head + body (orange)
+    art[3, 7] = (20, 20, 20, 255)                  # eye
+    art[5:8, 4:6] = (255, 255, 255, 255)          # white chest: must survive keying a white background
+    art[8:13, 3:9] = (200, 40, 40, 255)            # coat (red)
+    leg = c % 3
+    art[13:16, 3 + leg:5 + leg] = (60, 140, 60, 255)   # boots (green), moving
+    art[13:16, 7 - leg:9 - leg] = (60, 140, 60, 255)
+    big = np.kron(art, np.ones((P, P, 1), np.uint8))
+    x = (c % 3) * 300 + 90 + (60 if c == 2 else 0)
+    y = (c // 3) * 300 + 60
+    sheet[y:y + big.shape[0], x:x + big.shape[1]] = big
+sheet[20:22, 20:22] = (230, 120, 40, 255)          # speck
+Image.fromarray(sheet, "RGBA").save(sys.argv[1])
+white = Image.new("RGBA", (900, 600), (255, 255, 255, 255)); white.alpha_composite(Image.fromarray(sheet, "RGBA"))
+white.convert("RGB").save(sys.argv[2])
+`;
+  const sheet = path.join(TMP, "sheet.png");
+  const white = path.join(TMP, "sheet_white.png");
+  const mk = spawnSync(PY, ["-I", "-c", make, sheet, white], { encoding: "utf8" });
+  assert.equal(mk.status, 0, mk.stderr);
+  for (const [name, file] of [["transparent", sheet], ["white", white]]) {
+    const out = path.join(TMP, `clean-${name}`);
+    const r = spawnSync(PY, ["-I", SPRITE, "clean", file, "--cols", "3", "--rows", "2", "--out", out, "--colours", "8"], { encoding: "utf8" });
+    assert.equal(r.status, 0, `${name}: ${r.stderr}`);
+    const rep = JSON.parse(fs.readFileSync(path.join(out, "report.json"), "utf8"));
+    assert.deepEqual(rep.empty_cells, [], `${name}: no empty cells`);
+    assert.ok(Math.abs(rep.pixel.period - 10) < 0.3, `${name}: pixel period ${rep.pixel.period} ≈ 10`);
+    assert.equal(rep.frames, 6);
+    const atlas = JSON.parse(fs.readFileSync(path.join(out, "atlas.json"), "utf8"));
+    assert.equal(atlas.frames.length, 6);
+    const [fw, fh] = atlas.meta.frame_size;
+    // the art is 8 x 16 opaque art pixels (columns 2-9); frames add 1 px of padding on each side, ground line at the bottom
+    assert.ok(fw >= 10 && fw <= 11 && fh >= 17 && fh <= 18, `${name}: native frame ${fw}x${fh} for 8x16 art`);
+    for (const f of fs.readdirSync(path.join(out, "frames"))) assert.match(f, /^\d\d\.png$/);
+    // white inside the sprite is kept, also when the sheet's background was white
+    const wh = spawnSync(PY, ["-I", "-c", "import sys, numpy as np; from PIL import Image; a = np.array(Image.open(sys.argv[1]).convert('RGBA')); o = a[a[..., 3] == 255][:, :3].astype(int); print(int((o.min(1) > 225).sum()))", path.join(out, "strip.png")], { encoding: "utf8" });
+    assert.ok(Number(wh.stdout) >= 6, `${name}: white chest kept (${wh.stdout.trim()} px)`);
+    // the green boots survive the 8-colour palette
+    const pal = spawnSync(PY, ["-I", "-c", "import sys, numpy as np; from PIL import Image; a = np.array(Image.open(sys.argv[1]).convert('RGBA')); o = a[a[..., 3] == 255][:, :3].astype(int); print(int(((o[:, 1] > o[:, 0] + 40) & (o[:, 1] > o[:, 2] + 40)).sum()))", path.join(out, "strip.png")], { encoding: "utf8" });
+    assert.ok(Number(pal.stdout) > 0, `${name}: green pixels kept`);
   }
 });
 

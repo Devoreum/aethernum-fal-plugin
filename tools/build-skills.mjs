@@ -331,6 +331,7 @@ async function main() {
   const files = new Map();
   let maxAnimId = null;
   for (const skill of SKILLS) {
+    if (skill.handwritten) continue; // a workflow skill, kept as written in the plugin
     const built = [];
     for (const ep of skill.endpoints) {
       const spec = await getJson(`https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=${encodeURIComponent(ep.id)}`);
@@ -392,6 +393,7 @@ async function main() {
     // Remove generated files no longer produced (an endpoint dropped from the catalog).
     const keep = new Set(files.keys());
     for (const skill of await fs.readdir(SKILLS_DIR)) {
+      if (SKILLS.some((s) => s.name === skill && s.handwritten)) continue;
       for (const sub of ["schemas", "references"]) {
         const dir = path.join(SKILLS_DIR, skill, sub);
         for (const f of await fs.readdir(dir).catch(() => [])) if (!keep.has(path.join(dir, f))) await fs.rm(path.join(dir, f));
