@@ -3,10 +3,14 @@
 // endpoint). Everything else in a skill — every input and output field, its
 // type, default, allowed values and description — is generated from fal's
 // own API by tools/build-skills.mjs. Never hand-edit the generated files.
+//
+// A skill may also name a hand-written guide in tools/guides/ (how to use the
+// model's features, gotchas, what fal doesn't offer). It goes into the skill
+// as written, except {{cost-table}}, which the build fills in from fal's price.
 
 export const PLUGIN = {
   name: "fal-media",
-  version: "1.0.0",
+  version: "1.1.0",
   description:
     "fal.ai image generation (Nano Banana 3, Nano Banana Lite, Seedream 5.0 Lite) and 3D (Meshy 7.1 / 7.5 text and image to 3D, rigging, animation, retexture, relief), with every endpoint's full schema in its skill and one script that runs any of them.",
 };
@@ -18,15 +22,24 @@ export const MARKETPLACE = {
 };
 
 /**
+ * Nano Banana 3 output image tokens per resolution tier, from Google's model spec
+ * (https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3).
+ * The build multiplies them by fal's published output image token rate.
+ */
+export const NB3_IMAGE_TOKENS = { "1K": 1120, "2K": 1680, "4K": 3780, "8K": 11340 };
+
+/**
  * skills[].endpoints[]: { id, example } — `example` is a minimal valid input
  * (checked against fal's schema by the tests).
+ * skills[].guide: file name in tools/guides/; skills[].imageTokens: tokens per
+ * resolution tier, for the guide's {{cost-table}}.
  */
 export const SKILLS = [
   {
     name: "nano-banana-3",
     title: "Nano Banana 3 (Google) — image generation and editing",
     description:
-      "Generate or edit images with Google's Nano Banana 3 on fal.ai (google/nano-banana-3, google/nano-banana-3/edit). Use when the user asks for Nano Banana 3, for the highest-quality image generation or editing, transparent backgrounds, up to 8K output, or editing with several reference images. Holds the full input/output schema of both endpoints.",
+      "Generate or edit images with Google's Nano Banana 3 on fal.ai (google/nano-banana-3, google/nano-banana-3/edit). Use when the user asks for Nano Banana 3, for the highest-quality image generation or editing, exact hex colours or named fonts, text that must read correctly or be translated, transparent backgrounds, masked edits of one object, consistent characters or products from several reference images, or output up to 8K. Holds the full input/output schema of both endpoints, what each call costs, and how to use each feature.",
     when: [
       "Text to image: `google/nano-banana-3`.",
       "Edit or combine existing images (pass them in `image_urls`): `google/nano-banana-3/edit`.",
@@ -36,12 +49,14 @@ export const SKILLS = [
       { id: "google/nano-banana-3", example: { prompt: "A red fox in a snowy forest at dawn, photorealistic" } },
       { id: "google/nano-banana-3/edit", example: { prompt: "Make the sky a sunset", image_urls: ["https://example.com/photo.png"] } },
     ],
+    guide: "nano-banana-3.md",
+    imageTokens: NB3_IMAGE_TOKENS,
   },
   {
     name: "nano-banana-3-tools",
     title: "Nano Banana 3 tools — upsample, SVG layering, segment, layer decomposition, dense perception, video to image",
     description:
-      "Nano Banana 3 image tools on fal.ai: upsample (upscale), svg-layering (layered editable SVG), segment (object cutouts as transparent PNGs), layer-decomposition, dense-perception and video-to-image. Use when the user wants to upscale an image, get an editable/layered SVG, cut objects out, split an image into layers, run dense perception, or make an image from a video. Holds the full input/output schema of every endpoint.",
+      "Nano Banana 3 image tools on fal.ai: upsample (upscale), svg-layering (layered editable SVG), segment (object cutouts as transparent PNGs), layer-decomposition, dense-perception and video-to-image. Use when the user wants to upscale an image, get an editable/layered SVG, cut objects out, split an image into layers, run dense perception, or make an image from a video. Holds the full input/output schema of every endpoint, what each call costs, and tips per tool.",
     when: [
       "Upscale: `google/nano-banana-3/upsample`.",
       "Layered, editable SVG with live text: `google/nano-banana-3/svg-layering`.",
@@ -58,6 +73,8 @@ export const SKILLS = [
       { id: "google/nano-banana-3/dense-perception", example: { image_url: "https://example.com/street.png", task: "metric_depth" } },
       { id: "google/nano-banana-3/video-to-image", example: { prompt: "The best frame of the goal, as a poster", video_url: "https://example.com/clip.mp4" } },
     ],
+    guide: "nano-banana-3-tools.md",
+    imageTokens: NB3_IMAGE_TOKENS,
   },
   {
     name: "nano-banana-lite",

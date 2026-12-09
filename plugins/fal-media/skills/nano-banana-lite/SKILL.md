@@ -49,6 +49,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Nano Banana Lite** · text-to-image — Nano banana lite is the efficiency-focused model in the image generation family. Sub-2 second latency with cost-effective generation and editing, fast multi-turn local edits, and 14 supported aspect ratios.
 
+**Price** (fal's model page): Text tokens (per 1M): **$0.3125** input, **$1.875** output. Image tokens (per 1M): **$0.3125** input, **$37.50** output. Output images are generated at a fixed 1K (1024x1024px)
+
 Example:
 
 ```bash
@@ -82,6 +84,8 @@ Full JSON Schema: `schemas/google__nano-banana-lite.json` (input and output, exa
 ## `google/nano-banana-lite/edit`
 
 **Nano Banana Lite Edit** · image-to-image — Nano banana lite is the efficiency-focused model in the image generation family. Sub-2 second latency with cost-effective generation and editing, fast multi-turn local edits, and 14 supported aspect ratios.
+
+**Price** (fal's model page): Text tokens (per 1M): **$0.3125** input, **$1.875** output. Image tokens (per 1M): **$0.3125** input, **$37.50** output. Output images are generated at a fixed 1K (1024x1024px)
 
 Example:
 

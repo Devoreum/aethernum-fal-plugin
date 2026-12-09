@@ -50,6 +50,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Meshy Rigging** · 3d-to-3d — Rig humanoid 3D models from GLB URLs with Meshy, returning rigged GLB/FBX files plus basic animations.
 
+**Price** (fal's model page): **$0.20** per request. +**$0.12** when enable_animation=true (**$0.32** total).
+
 Example:
 
 ```bash
@@ -90,6 +92,8 @@ Full JSON Schema: `schemas/meshy__rigging.json` (input and output, exactly as fa
 ## `meshy/rigging/multi-animation`
 
 **Meshy Rigging Multi Animation** · 3d-to-3d — Meshy auto-rigs a humanoid 3D model fitting a skeleton and binding the mesh, then applies several motion presets from its animation library
+
+**Price** (fal's model page): **$0.20** per request. +**$0.12** per animation clip in `animation_action_ids` (e.g. 3 clips = **$0.56** total).
 
 Example:
 

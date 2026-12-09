@@ -51,6 +51,8 @@ Fields typed `object (File)`, `object (Image)` and so on below are fal file obje
 
 **Meshy 7.1 Text to 3D** · text-to-3d — Meshy 7.1 is the latest standard model from Meshy. It generates 3D models from text prompts, with untextured preview and textured full modes.
 
+**Price** (fal's model page): A base model without textures costs **$0.80**. Adding textures brings the total to **$1.20**. Optional auto-rigging adds **$0.20**, and animation adds **$0.12** per call. A textured model with auto-rigging and animation costs **$1.52**.
+
 Example:
 
 ```bash
@@ -126,6 +128,8 @@ Full JSON Schema: `schemas/meshy__v7.1__text-to-3d.json` (input and output, exac
 
 **Meshy 7.1 Image to 3D** · image-to-3d — Meshy 7.1 is the latest standard model from Meshy. It generates 3D models from a single image, with optional textures and PBR maps.
 
+**Price** (fal's model page): A base model without textures costs **$0.80**. Adding textures brings the total to **$1.20**. Optional auto-rigging adds **$0.20**, and animation adds **$0.12** per call. A textured model with auto-rigging and animation costs **$1.52**.
+
 Example:
 
 ```bash
@@ -196,6 +200,8 @@ Full JSON Schema: `schemas/meshy__v7.1__image-to-3d.json` (input and output, exa
 ## `meshy/v7.1/multi-image-to-3d`
 
 **Meshy 7.1 Multi Image to 3D** · image-to-3d — Meshy 7.1 is the latest standard model from Meshy. It generates 3D models from one to four views of the same object, with optional textures and PBR maps.
+
+**Price** (fal's model page): A base model without textures costs **$0.80**. Adding textures brings the total to **$1.20**. Optional auto-rigging adds **$0.20**, and animation adds **$0.12** per call. A textured model with auto-rigging and animation costs **$1.52**.
 
 Example:
 

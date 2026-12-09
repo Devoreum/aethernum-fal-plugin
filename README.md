@@ -2,7 +2,7 @@
 
 Two Claude Code plugins: **`fal-media@devoreum-fal`** runs fal.ai image and 3D models, and **`devoreum-gen@devoreum-fal`** generates video, music, images and text through Devoreum's hosted devoreum-gen service (see [devoreum-gen](#devoreum-gen) below).
 
-Each skill has every input and output field of its endpoints, taken from fal's own API, plus fal's JSON Schemas. One script runs any of them.
+Each skill has every input and output field of its endpoints, taken from fal's own API, plus fal's JSON Schemas and fal's price for each endpoint. The Nano Banana 3 skills also have a guide (`tools/guides/`): what a call costs at each resolution, how to use the model's features, and what fal doesn't offer. One script runs any of them.
 
 | Skill | fal endpoints |
 |---|---|
@@ -54,7 +54,7 @@ node fal.mjs schema <endpoint> | list
 
 ```bash
 npm run check   # does anything fal returns now differ from the repo?
-npm run build   # re-fetch every schema + the animation library, rewrite the skills
+npm run build   # re-fetch every schema, price and the animation library, rewrite the skills
 npm test        # schemas, examples, refusals, and the whole protocol against a local fake fal
 ```
 
